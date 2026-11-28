@@ -17,7 +17,7 @@
       }
     ]
   },
-  "ignorePatterns": ["**/dist/**", "**/dist-worker/**", "**/coverage/**"],
+  "ignorePatterns": ["**/dist/**", "**/dist-worker/**", "**/dist-calibration/**", "**/coverage/**"],
   "overrides": [
     {
       "files": ["server/**/*.ts", "packages/**/*.ts"],
