@@ -6,7 +6,7 @@ import {
   SIGNAL_NAMES,
   toSeverity,
 } from '../src/scoring.js';
-import type { SignalVector } from '../src/types.js';
+import type { ScoringWeights, SignalVector } from '../src/types.js';
 
 const zero: SignalVector = {
   ruleConfidence: 0,
@@ -17,10 +17,20 @@ const zero: SignalVector = {
   placeholder: 0,
 };
 
+// Explicit weights: the formula is tested independently of the calibrated defaults.
+const weights: ScoringWeights = {
+  ruleConfidence: 0.7,
+  entropy: 0.25,
+  sensitivePath: 0.15,
+  keyword: 0.15,
+  testPath: -0.35,
+  placeholder: -0.8,
+};
+
 describe('computeScore', () => {
   it('is the weighted sum of signals', () => {
     const signals = { ...zero, ruleConfidence: 1, entropy: 0.5 };
-    expect(computeScore(signals, DEFAULT_WEIGHTS)).toBeCloseTo(0.7 + 0.125, 4);
+    expect(computeScore(signals, weights)).toBeCloseTo(0.7 + 0.125, 4);
   });
 
   it('is clamped to [0, 1]', () => {
@@ -32,8 +42,20 @@ describe('computeScore', () => {
 
   it('negative signals lower the score', () => {
     const base = { ...zero, ruleConfidence: 0.9, entropy: 1 };
-    const inTest = { ...base, testPath: 1 };
-    expect(computeScore(inTest, DEFAULT_WEIGHTS)).toBeLessThan(computeScore(base, DEFAULT_WEIGHTS));
+    expect(computeScore({ ...base, testPath: 1 }, weights)).toBeLessThan(
+      computeScore(base, weights),
+    );
+    expect(computeScore({ ...base, placeholder: 1 }, DEFAULT_WEIGHTS)).toBeLessThan(
+      computeScore(base, DEFAULT_WEIGHTS),
+    );
+  });
+
+  it('keeps the sign constraints of the calibrated weights', () => {
+    for (const name of ['ruleConfidence', 'entropy', 'sensitivePath', 'keyword'] as const) {
+      expect(DEFAULT_WEIGHTS[name]).toBeGreaterThanOrEqual(0);
+    }
+    expect(DEFAULT_WEIGHTS.testPath).toBeLessThanOrEqual(0);
+    expect(DEFAULT_WEIGHTS.placeholder).toBeLessThan(0);
   });
 
   it('every signal has a weight', () => {
@@ -42,6 +64,7 @@ describe('computeScore', () => {
 });
 
 describe('toSeverity', () => {
+  const thresholds = { medium: 0.45, high: 0.65, critical: 0.85 };
   it.each([
     [0, 'low'],
     [0.44, 'low'],
@@ -50,7 +73,7 @@ describe('toSeverity', () => {
     [0.85, 'critical'],
     [1, 'critical'],
   ] as const)('%d → %s', (score, severity) => {
-    expect(toSeverity(score, DEFAULT_THRESHOLDS)).toBe(severity);
+    expect(toSeverity(score, thresholds)).toBe(severity);
   });
 
   it('thresholds are ordered', () => {
