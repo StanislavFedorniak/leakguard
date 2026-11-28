@@ -1,0 +1,6 @@
+region         = "eu-central-1"
+instance_type  = "t3.micro"
+db_username    = "app"
+db_password    = "<<secret:password:critical>>"
+aws_access_key = "<<secret:aws-access-key-id:critical>>"
+aws_secret_key = "<<secret:aws-secret-access-key:critical>>"
