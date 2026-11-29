@@ -16,8 +16,9 @@ export class ApiError extends Error {
  * The single HTTP client of the app. Sends cookies (the session lives in an httpOnly cookie)
  * and never stores tokens in the browser.
  */
-export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
+async function request(method: 'GET' | 'POST', path: string, signal?: AbortSignal) {
   const response = await fetch(`${API_BASE}${path}`, {
+    method,
     credentials: 'include',
     headers: { Accept: 'application/json' },
     signal,
@@ -27,8 +28,17 @@ export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> 
   if (!response.ok) {
     throw new ApiError(response.status, body);
   }
+  return body;
+}
+
+export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
   // The server is the source of truth for the contract (types from @leakguard/shared);
   // runtime validation of every response would duplicate the server DTOs.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-  return body as T;
+  return (await request('GET', path, signal)) as T;
+}
+
+/** Sends a command that returns no data. */
+export async function apiPost(path: string): Promise<void> {
+  await request('POST', path);
 }

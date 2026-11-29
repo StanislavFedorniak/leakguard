@@ -15,5 +15,7 @@ export default defineConfig({
     setupFiles: ['reflect-metadata'],
     // All files share one database and recreate its schema.
     fileParallelism: false,
+    // Hooks apply migrations and start the whole application.
+    hookTimeout: 30_000,
   },
 });

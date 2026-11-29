@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Link, Outlet } from 'react-router';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
+import { UserMenu } from '@/features/auth/UserMenu';
 import { SUPPORTED_LANGUAGES } from '@/i18n';
 
 /** Common page frame: header with navigation, main content area and footer. */
@@ -20,12 +21,15 @@ export function Layout() {
           >
             {t('app.name')}
           </Link>
-          <LanguageSwitcher
-            label={t('layout.language')}
-            languages={SUPPORTED_LANGUAGES}
-            current={i18n.resolvedLanguage ?? i18n.language}
-            onChange={(language) => void i18n.changeLanguage(language)}
-          />
+          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+            <UserMenu />
+            <LanguageSwitcher
+              label={t('layout.language')}
+              languages={SUPPORTED_LANGUAGES}
+              current={i18n.resolvedLanguage ?? i18n.language}
+              onChange={(language) => void i18n.changeLanguage(language)}
+            />
+          </div>
         </nav>
       </header>
 
