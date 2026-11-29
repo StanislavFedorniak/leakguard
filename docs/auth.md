@@ -32,11 +32,14 @@ sequenceDiagram
     API->>GitHub: GET /user
     GitHub-->>API: profile
     API->>DB: upsert app_user by github_id
+    API->>GitHub: installations and repositories of the user
+    API->>DB: replace the access of the user
     API->>Redis: session:sid = user id (8 h)
     API-->>Browser: session cookie = JWT(sub, sid), redirect
 ```
 
-The GitHub token exists only in memory while the callback runs.
+The GitHub token exists only in memory while the callback runs. What happens with the access:
+[access.md](access.md). A repeated sign-in revokes the previous session of the browser.
 
 ## Checking a request
 

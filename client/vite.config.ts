@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
@@ -7,6 +8,10 @@ import { defineConfig } from 'vitest/config';
 // The repository keeps a single .env in the root, shared with the server.
 const envDir = fileURLToPath(new URL('..', import.meta.url));
 
+// Terminals on Windows may start in `c:\...` instead of `C:\...`. Vite then treats the two spellings
+// as different modules and bundles React twice, which breaks hooks and leaves the page blank.
+const srcDir = realpathSync.native(fileURLToPath(new URL('./src', import.meta.url)));
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, envDir, 'VITE_');
 
@@ -14,7 +19,7 @@ export default defineConfig(({ mode }) => {
     envDir,
     plugins: [react(), tailwindcss()],
     resolve: {
-      alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+      alias: { '@': srcDir },
     },
     server: {
       port: 5173,

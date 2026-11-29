@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchCurrentUser, logout } from '@/api/auth';
 
-const CURRENT_USER_KEY = ['auth', 'me'];
+export const CURRENT_USER_KEY = ['auth', 'me'];
 
 /** `data`: the user, null for a guest, undefined while it is not known. */
 export function useCurrentUser() {

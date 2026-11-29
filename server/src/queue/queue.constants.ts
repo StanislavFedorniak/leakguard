@@ -2,6 +2,7 @@
 export const QueueName = {
   ScanInitial: 'scan-initial',
   ScanIncremental: 'scan-incremental',
+  InstallationSync: 'installation-sync',
 } as const;
 
 export type QueueName = (typeof QueueName)[keyof typeof QueueName];

@@ -16,4 +16,8 @@ export class Installation extends MutableEntity {
 
   @Column({ type: 'timestamptz', nullable: true })
   suspendedAt: Date | null;
+
+  /** When the worker last received the complete list of repositories. */
+  @Column({ type: 'timestamptz', nullable: true })
+  repositoriesSyncedAt: Date | null;
 }

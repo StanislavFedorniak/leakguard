@@ -17,6 +17,7 @@ import { ThrottlerGuard } from '@nestjs/throttler';
 import type { CurrentUser, LoginError } from '@leakguard/shared';
 import type { Request, Response } from 'express';
 import type { ApiEnvironmentVariables } from '../../config/env.validation.js';
+import { GitHubAccessError } from '../github/github-user-client.js';
 import { GitHubOAuthError } from '../github/github-oauth-client.js';
 import { UsersService } from '../users/users.service.js';
 import { AuthCookies } from './auth-cookies.js';
@@ -75,6 +76,7 @@ export class AuthController {
         state: asString(query.state),
         error: asString(query.error),
         cookieState,
+        previousToken: this.cookies.read(req, 'session'),
       });
       this.cookies.set(res, 'session', token);
       res.redirect(`${this.appUrl}/repositories`);
@@ -107,7 +109,7 @@ export class AuthController {
     let reason: LoginError = 'unavailable';
     if (error instanceof LoginFailedError) {
       reason = error.reason;
-    } else if (error instanceof GitHubOAuthError) {
+    } else if (error instanceof GitHubOAuthError || error instanceof GitHubAccessError) {
       reason = 'github_error';
     }
     // Only the kind of the error: messages of unexpected errors may contain values.

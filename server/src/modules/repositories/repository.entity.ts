@@ -24,7 +24,10 @@ export class RepositoryEntity extends MutableEntity {
   @Column({ type: 'boolean' })
   isPrivate: boolean;
 
-  /** Set when access is revoked: scans stop, findings stay available. */
+  /**
+   * Set when the installation no longer covers the repository. Scans stop and nobody sees it,
+   * because access can no longer be checked. Findings are kept and return with the access.
+   */
   @Column({ type: 'timestamptz', nullable: true })
   removedAt: Date | null;
 }

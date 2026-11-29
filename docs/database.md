@@ -1,6 +1,6 @@
 # Database
 
-PostgreSQL 18, 14 tables. The schema is defined by the TypeORM entities in
+PostgreSQL 18, 15 tables. The schema is defined by the TypeORM entities in
 `server/src/modules/*/*.entity.ts` and changed only through migrations
 (`server/src/database/migrations`). `synchronize` is always off.
 
@@ -13,6 +13,8 @@ erDiagram
     app_user ||--o{ installation_member : "is"
     installation ||--o{ installation_member : "has"
     installation ||--o{ repository : "grants access to"
+    app_user ||--o{ repository_access : "has"
+    repository ||--o{ repository_access : "is visible through"
     installation ||--o{ custom_rule : "defines"
     installation ||--o{ rule_override : "adjusts"
     installation ||--o{ ignore_path : "ignores"
@@ -40,6 +42,7 @@ erDiagram
         varchar account_login
         account_type account_type
         timestamptz suspended_at
+        timestamptz repositories_synced_at
     }
     installation_member {
         uuid installation_id FK
@@ -53,6 +56,11 @@ erDiagram
         varchar default_branch
         boolean is_private
         timestamptz removed_at
+    }
+    repository_access {
+        uuid user_id PK, FK
+        uuid repository_id PK, FK
+        boolean is_admin
     }
     scan {
         uuid repository_id FK
@@ -155,6 +163,7 @@ erDiagram
 | `installation`          | GitHub App installation on a user or an organization; acts as a team                  |
 | `installation_member`   | Membership with a role: `owner` or `member`                                           |
 | `repository`            | Repository the installation grants access to; `removed_at` is set when it is revoked  |
+| `repository_access`     | What GitHub last reported about a user and a repository, see [access.md](access.md)   |
 | `scan`                  | One run: type, status, counters, timing; the duration is derived from the timestamps  |
 | `scanned_commit`        | Commits whose diff was already scanned, so retries do not repeat the work             |
 | `finding`               | One problem in a repository: a secret, a committed sensitive file, a `.gitignore` gap |

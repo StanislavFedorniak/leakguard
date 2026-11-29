@@ -1,3 +1,4 @@
+import { createPrivateKey } from 'node:crypto';
 import { plainToInstance } from 'class-transformer';
 import {
   IsEnum,
@@ -59,9 +60,39 @@ export class ApiEnvironmentVariables extends EnvironmentVariables {
   @IsNotEmpty()
   GITHUB_APP_CLIENT_SECRET: string;
 
+  /** Last part of the public page of the app, https://github.com/apps/<slug>. */
+  @IsString()
+  @Matches(/^[a-z\d]+(-[a-z\d]+)*$/, { message: 'GITHUB_APP_SLUG must be a slug' })
+  GITHUB_APP_SLUG: string;
+
   @IsString()
   @MinLength(32)
   JWT_SECRET: string;
+}
+
+/** Environment of the worker. Only the worker acts as the app, so only it has the key. */
+export class WorkerEnvironmentVariables extends EnvironmentVariables {
+  /** GitHub accepts the client id as the issuer of app tokens. */
+  @IsString()
+  @IsNotEmpty()
+  GITHUB_APP_CLIENT_ID: string;
+
+  /** PEM file encoded as base64: a multi-line value does not survive every .env parser. */
+  @IsString()
+  @IsNotEmpty()
+  GITHUB_APP_PRIVATE_KEY: string;
+}
+
+export function decodePrivateKey(value: string): string {
+  return Buffer.from(value, 'base64').toString('utf8');
+}
+
+function isRsaPrivateKey(pem: string): boolean {
+  try {
+    return createPrivateKey(pem).asymmetricKeyType === 'rsa';
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -85,8 +116,14 @@ function validate<T extends EnvironmentVariables>(
   return env;
 }
 
-export function validateEnv(config: Record<string, unknown>): EnvironmentVariables {
-  return validate(EnvironmentVariables, config);
+export function validateWorkerEnv(config: Record<string, unknown>): WorkerEnvironmentVariables {
+  const env = validate(WorkerEnvironmentVariables, config);
+  if (!isRsaPrivateKey(decodePrivateKey(env.GITHUB_APP_PRIVATE_KEY))) {
+    throw new Error(
+      'Invalid environment variables:\nGITHUB_APP_PRIVATE_KEY: must be an RSA private key (PEM) in base64',
+    );
+  }
+  return env;
 }
 
 export function validateApiEnv(config: Record<string, unknown>): ApiEnvironmentVariables {

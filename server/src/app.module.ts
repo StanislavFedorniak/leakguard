@@ -4,9 +4,18 @@ import { CoreModule } from './core/core.module.js';
 import { LoggingModule } from './logging/logging.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { InstallationsModule } from './modules/installations/installations.module.js';
+import { RepositoriesModule } from './modules/repositories/repositories.module.js';
 
 /** Root module of the HTTP API process. */
 @Module({
-  imports: [LoggingModule, CoreModule.register(validateApiEnv), AuthModule, HealthModule],
+  imports: [
+    LoggingModule,
+    CoreModule.register(validateApiEnv),
+    AuthModule,
+    HealthModule,
+    InstallationsModule,
+    RepositoriesModule,
+  ],
 })
 export class AppModule {}

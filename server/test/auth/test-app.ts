@@ -5,6 +5,11 @@ import type {
   GitHubOAuthClient,
   GitHubProfile,
 } from '../../src/modules/github/github-oauth-client.js';
+import type { GitHubInstallationAccess } from '../../src/modules/github/github-types.js';
+import {
+  GitHubAccessError,
+  type GitHubUserClient,
+} from '../../src/modules/github/github-user-client.js';
 import { GitHubOAuthError } from '../../src/modules/github/github-oauth-client.js';
 import { pkceChallenge } from '../../src/modules/auth/login-attempt-store.js';
 import { requireTestDatabaseUrl } from '../database/helpers.js';
@@ -13,10 +18,13 @@ export const APP_URL = 'http://app.test';
 export const JWT_SECRET = 'fake-jwt-secret-'.repeat(3);
 
 /** Behaves like GitHub: a code works once and only with the verifier of its challenge. */
-export class FakeGitHub implements GitHubOAuthClient {
+export class FakeGitHub implements GitHubOAuthClient, GitHubUserClient {
   readonly token = 'ghu_FAKE_TOKEN_FOR_TESTS';
   profile: GitHubProfile = { githubId: '1', login: 'octocat', avatarUrl: null };
   failing = false;
+  /** What the signed-in user can access. */
+  access: GitHubInstallationAccess[] = [];
+  accessFailing = false;
   private readonly challenges = new Map<string, string>();
 
   authorizeUrl({ state, codeChallenge }: { state: string; codeChallenge: string }): string {
@@ -37,6 +45,12 @@ export class FakeGitHub implements GitHubOAuthClient {
     return accessToken === this.token
       ? Promise.resolve(this.profile)
       : Promise.reject(new GitHubOAuthError('profile'));
+  }
+
+  fetchAccess(accessToken: string): Promise<GitHubInstallationAccess[]> {
+    return accessToken === this.token && !this.accessFailing
+      ? Promise.resolve(this.access)
+      : Promise.reject(new GitHubAccessError());
   }
 }
 
@@ -61,6 +75,7 @@ export async function createTestApp(): Promise<TestApp> {
     APP_URL,
     GITHUB_APP_CLIENT_ID: 'fake-client-id',
     GITHUB_APP_CLIENT_SECRET: 'fake-client-secret',
+    GITHUB_APP_SLUG: 'fake-app',
     JWT_SECRET,
     TRUSTED_PROXY_HOPS: '1',
   });
@@ -69,6 +84,7 @@ export async function createTestApp(): Promise<TestApp> {
   const { AppModule } = await import('../../src/app.module.js');
   const { configureApp } = await import('../../src/configure-app.js');
   const { GITHUB_OAUTH_CLIENT } = await import('../../src/modules/github/github-oauth-client.js');
+  const { GITHUB_USER_CLIENT } = await import('../../src/modules/github/github-user-client.js');
   const { LOG_DESTINATION } = await import('../../src/logging/logging.module.js');
 
   const lines: string[] = [];
@@ -81,6 +97,8 @@ export async function createTestApp(): Promise<TestApp> {
   const github = new FakeGitHub();
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(GITHUB_OAUTH_CLIENT)
+    .useValue(github)
+    .overrideProvider(GITHUB_USER_CLIENT)
     .useValue(github)
     .overrideProvider(LOG_DESTINATION)
     .useValue(stream)

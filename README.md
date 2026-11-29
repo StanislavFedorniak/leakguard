@@ -46,7 +46,10 @@ cp .env.example .env
 # 3. Start PostgreSQL and Redis (bound to localhost only)
 docker compose up -d
 
-# 4. Start the API, the worker and the client in watch mode
+# 4. Create the database schema
+npm run build && npm run migration:run -w @leakguard/server
+
+# 5. Start the API, the worker and the client in watch mode
 npm run dev
 ```
 
@@ -108,11 +111,12 @@ npm run build:packages
 npm run test:integration -w @leakguard/server
 ```
 
-## Sign-in
+## Sign-in and access
 
-Register a GitHub App and fill in its credentials before starting the API:
+Register a GitHub App and fill in its credentials before starting the API and the worker:
 [docs/github-app.md](docs/github-app.md). How sign-in and sessions work, and the threats they
-address: [docs/auth.md](docs/auth.md).
+address: [docs/auth.md](docs/auth.md). Who sees which repositories, and how roles are determined:
+[docs/access.md](docs/access.md).
 
 > On Windows use Node.js 24.22.3 or a later 24.x. Version 24.15.0 crashes at random (exit code
 > 0xC0000409) even in a plain `node:http` server; 24.22.3 does not. The versions in between were not
