@@ -5,15 +5,16 @@
  * in the scan worker and in the client-side "Check text" page.
  */
 export type {
+  CredentialClass,
   Detection,
   DetectorOptions,
+  LocationClass,
   RuleCategory,
   RuleDefinition,
   RuleSource,
   ScanInput,
   ScanResult,
   ScoringWeights,
-  SeverityThresholds,
   SignalName,
   SignalVector,
   SkipReason,
@@ -30,20 +31,21 @@ export { detectCharset, entropySignal, maxEntropy, shannonEntropy } from './entr
 export type { Charset } from './entropy.js';
 export {
   isIgnoredByDefault,
+  isNonSecretName,
   keywordSignal,
   normalizePath,
   pathSignals,
   placeholderSignal,
 } from './context.js';
 export type { PathSignals } from './context.js';
+export { computeScore, DEFAULT_MIN_SCORE, DEFAULT_WEIGHTS, SIGNAL_NAMES } from './scoring.js';
 export {
-  computeScore,
-  DEFAULT_MIN_SCORE,
-  DEFAULT_THRESHOLDS,
-  DEFAULT_WEIGHTS,
-  SIGNAL_NAMES,
-  toSeverity,
-} from './scoring.js';
+  credentialClassOf,
+  credentialClassOfName,
+  locationClassOf,
+  SEVERITY_MATRIX,
+  severityOf,
+} from './severity.js';
 export { maskSecret } from './mask.js';
 export {
   createDetector,

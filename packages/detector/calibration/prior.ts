@@ -1,4 +1,4 @@
-import type { ScoringWeights, SeverityThresholds } from '../src/types.js';
+import type { ScoringWeights } from '../src/types.js';
 
 /**
  * Expert starting values of the scoring model, chosen before calibration.
@@ -8,7 +8,6 @@ import type { ScoringWeights, SeverityThresholds } from '../src/types.js';
 export const EXPERT_PRIOR: {
   readonly weights: ScoringWeights;
   readonly minScore: number;
-  readonly thresholds: SeverityThresholds;
 } = {
   weights: {
     ruleConfidence: 0.7,
@@ -19,5 +18,4 @@ export const EXPERT_PRIOR: {
     placeholder: -0.8,
   },
   minScore: 0.3,
-  thresholds: { medium: 0.45, high: 0.65, critical: 0.85 },
 };

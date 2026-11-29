@@ -4,31 +4,22 @@
  * A location is reported iff max over its candidates of score(w) ≥ θ, where
  * score(w) = clamp(Σ wᵢ·sᵢ, 0, 1). The objectives, in order of priority:
  *
- *   1. max F₂(w, θ)                                  — detection quality, recall first;
- *   2. min FP(w, θ)                                  — among equal F₂, fewer false alarms;
- *   3. min MAE(w, t) = (1/N)·Σ |rank(expected) − rank(severity(score, t))|
- *      over the true positives, where t = (t_medium < t_high < t_critical) is
- *      itself chosen from its own grid for every candidate (w, θ) — ranking quality;
- *   4. max severity accuracy;
- *   5. min ‖(w, θ, t) − prior‖₂                      — the least change from the
- *      expert starting values that still reaches the optimum.
+ *   1. max F₂(w, θ)            — detection quality, recall first;
+ *   2. min FP(w, θ)            — among equal F₂, fewer false alarms;
+ *   3. min ‖(w, θ) − prior‖₂   — the least change from the expert starting values
+ *                                that still reaches the optimum.
  *
- * Priorities 1–2 pick a plateau of equally good detectors; priority 3 picks the one
- * whose scores separate the severity classes best. Optimizing severity only after
- * fixing w (two independent stages) can pick a plateau point that compresses all
- * scores into one class.
+ * Severity does not depend on the score (see src/severity.ts), so it is not calibrated.
  */
 import { SIGNAL_NAMES } from '../src/scoring.js';
-import type { ScoringWeights, SeverityThresholds, SignalName } from '../src/types.js';
-import { type CorpusFile, SEVERITIES, seedFor } from './corpus.js';
+import type { ScoringWeights, SignalName } from '../src/types.js';
+import { type CorpusFile, seedFor } from './corpus.js';
 import {
   type CandidateSet,
   collectCandidates,
   computeMetrics,
   evaluateDetector,
   type Metrics,
-  severityAgreement,
-  type SeverityPair,
 } from './evaluate.js';
 
 /** Inclusive range `from..to` with a step, rounded to avoid float drift. */
@@ -44,8 +35,6 @@ export function range(from: number, to: number, step: number): number[] {
 export interface SearchSpace {
   readonly weights: Readonly<Record<SignalName, readonly number[]>>;
   readonly minScore: readonly number[];
-  /** Grid for each of the three severity thresholds. */
-  readonly thresholds: readonly number[];
 }
 
 /**
@@ -62,7 +51,6 @@ export const DEFAULT_SEARCH_SPACE: SearchSpace = {
     placeholder: range(-1, -0.2, 0.1),
   },
   minScore: range(0.2, 0.6, 0.05),
-  thresholds: range(0.3, 1, 0.05),
 };
 
 export function spaceSize(space: SearchSpace): number {
@@ -75,23 +63,17 @@ export function spaceSize(space: SearchSpace): number {
 export interface Prior {
   readonly weights: ScoringWeights;
   readonly minScore: number;
-  readonly thresholds: SeverityThresholds;
 }
 
 export interface CalibrationResult {
   readonly weights: ScoringWeights;
   readonly minScore: number;
-  readonly thresholds: SeverityThresholds;
   /** Detection metrics predicted by the model (equal to the real detector's in tests). */
   readonly metrics: Metrics;
-  readonly severityMae: number;
-  readonly severityAccuracy: number;
   /** Grid points (w, θ) evaluated. */
   readonly evaluated: number;
-  /** Grid points with the best (F₂, FP): the plateau searched by objectives 3–5. */
+  /** Grid points with the best (F₂, FP), ranked by objective 3. */
   readonly plateau: number;
-  /** Ordered threshold triples tried for every plateau point. */
-  readonly thresholdTriples: number;
 }
 
 const EPS = 1e-12;
@@ -127,8 +109,6 @@ interface Model {
   readonly locationCount: number;
   /** Location indices of each reachable positive. */
   readonly positiveLocations: number[][];
-  /** Expected severity rank of each reachable positive. */
-  readonly positiveSeverity: Int32Array;
   readonly negativeLocations: number[];
   readonly unreachable: number;
 }
@@ -152,17 +132,12 @@ function buildModel(set: CandidateSet): Model {
       byPositive[id]?.push(index);
     }
   });
-  const reachable = set.positives
-    .map((positive, id) => ({ positive, locations: byPositive[id] ?? [] }))
-    .filter(({ locations }) => locations.length > 0);
   return {
     signals: Float64Array.from(signals),
     owner: Int32Array.from(owner),
     locationCount: set.locations.length,
-    positiveLocations: reachable.map(({ locations }) => locations),
-    positiveSeverity: Int32Array.from(
-      reachable.map(({ positive }) => SEVERITIES.indexOf(positive.severity)),
-    ),
+    // Unreachable positives are counted separately: no weights can find them.
+    positiveLocations: byPositive.filter((locations) => locations.length > 0),
     negativeLocations,
     unreachable: set.unreachable.length,
   };
@@ -199,73 +174,6 @@ function distance(a: readonly number[], b: readonly number[]): number {
     sum += ((a[i] ?? 0) - (b[i] ?? 0)) ** 2;
   }
   return Math.sqrt(sum);
-}
-
-export function severityRankOf(s: number, t: SeverityThresholds): number {
-  if (s >= t.critical) {
-    return 3;
-  }
-  if (s >= t.high) {
-    return 2;
-  }
-  return s >= t.medium ? 1 : 0;
-}
-
-export interface ThresholdsResult {
-  readonly thresholds: SeverityThresholds;
-  readonly mae: number;
-  readonly accuracy: number;
-  readonly distance: number;
-  readonly evaluated: number;
-}
-
-/** Exhaustive search over ordered threshold triples (objectives 3–5 for fixed w). */
-export function searchThresholds(
-  samples: readonly { score: number; expected: number }[],
-  prior: SeverityThresholds,
-  grid: readonly number[] = DEFAULT_SEARCH_SPACE.thresholds,
-): ThresholdsResult {
-  const priorVector = [prior.medium, prior.high, prior.critical];
-  let best: ThresholdsResult | null = null;
-  let evaluated = 0;
-  const n = Math.max(samples.length, 1);
-  for (const medium of grid) {
-    for (const high of grid) {
-      if (high <= medium) {
-        continue;
-      }
-      for (const critical of grid) {
-        if (critical <= high) {
-          continue;
-        }
-        evaluated++;
-        const t = { medium, high, critical };
-        let error = 0;
-        let exact = 0;
-        for (const { score: s, expected } of samples) {
-          const actual = severityRankOf(s, t);
-          error += Math.abs(actual - expected);
-          exact += actual === expected ? 1 : 0;
-        }
-        const mae = error / n;
-        const accuracy = exact / n;
-        const dist = distance([medium, high, critical], priorVector);
-        const better =
-          best === null ||
-          mae < best.mae - EPS ||
-          (Math.abs(mae - best.mae) <= EPS &&
-            (accuracy > best.accuracy + EPS ||
-              (Math.abs(accuracy - best.accuracy) <= EPS && dist < best.distance - EPS)));
-        if (better) {
-          best = { thresholds: t, mae, accuracy, distance: dist, evaluated: 0 };
-        }
-      }
-    }
-  }
-  if (!best) {
-    throw new Error('Empty threshold grid');
-  }
-  return { ...best, evaluated };
 }
 
 interface PlateauPoint {
@@ -339,55 +247,25 @@ export function calibrate(
     }
   }
 
-  // Objectives 3–5: the plateau point whose scores separate severities best.
-  const priorVector = [
-    ...SIGNAL_NAMES.map((name) => prior.weights[name]),
-    prior.minScore,
-    prior.thresholds.medium,
-    prior.thresholds.high,
-    prior.thresholds.critical,
-  ];
-  let best: { point: PlateauPoint; t: ThresholdsResult; dist: number } | null = null;
-  let thresholdTriples = 0;
+  // Objective 3: the plateau point closest to the expert prior.
+  const priorVector = [...SIGNAL_NAMES.map((name) => prior.weights[name]), prior.minScore];
+  let best: { point: PlateauPoint; dist: number } | null = null;
   for (const point of plateau) {
-    evaluateScores(model, Float64Array.from(point.w), locationScores, positiveScores);
-    const samples: { score: number; expected: number }[] = [];
-    positiveScores.forEach((s, p) => {
-      if (s >= point.minScore) {
-        samples.push({ score: s, expected: model.positiveSeverity[p] ?? 0 });
-      }
-    });
-    const t = searchThresholds(samples, prior.thresholds, space.thresholds);
-    thresholdTriples = t.evaluated;
-    const dist = distance(
-      [...point.w, point.minScore, t.thresholds.medium, t.thresholds.high, t.thresholds.critical],
-      priorVector,
-    );
-    const better =
-      best === null ||
-      t.mae < best.t.mae - EPS ||
-      (Math.abs(t.mae - best.t.mae) <= EPS &&
-        (t.accuracy > best.t.accuracy + EPS ||
-          (Math.abs(t.accuracy - best.t.accuracy) <= EPS && dist < best.dist - EPS)));
-    if (better) {
-      best = { point, t, dist };
+    const dist = distance([...point.w, point.minScore], priorVector);
+    if (best === null || dist < best.dist - EPS) {
+      best = { point, dist };
     }
   }
   if (!best) {
     throw new Error('Empty search space');
   }
-  const { point, t } = best;
-  const weights = toWeights(point.w);
+  const { point } = best;
   return {
-    weights,
+    weights: toWeights(point.w),
     minScore: point.minScore,
-    thresholds: t.thresholds,
     metrics: computeMetrics(point.tp, point.fp, point.fn),
-    severityMae: t.mae,
-    severityAccuracy: t.accuracy,
     evaluated,
     plateau: plateau.length,
-    thresholdTriples,
   };
 }
 
@@ -397,9 +275,6 @@ export interface CrossValidationResult {
   readonly calibrated: Metrics;
   /** The prior on the same held-out files (equal to the prior on the whole corpus). */
   readonly prior: Metrics;
-  /** Severity MAE on the held-out true positives, calibrated and prior. */
-  readonly calibratedMae: number;
-  readonly priorMae: number;
 }
 
 /**
@@ -417,31 +292,25 @@ export function crossValidate(
   let tp = 0;
   let fp = 0;
   let fn = 0;
-  const severities: SeverityPair[] = [];
   for (let k = 0; k < folds; k++) {
     const train = corpus.filter((file) => fold(file) !== k);
     const test = corpus.filter((file) => fold(file) === k);
     const result = calibrate(collectCandidates(train), prior, space);
-    const { metrics, severities: pairs } = evaluateDetector(test, {
+    const { metrics } = evaluateDetector(test, {
       weights: result.weights,
       minScore: result.minScore,
-      thresholds: result.thresholds,
     });
     tp += metrics.tp;
     fp += metrics.fp;
     fn += metrics.fn;
-    severities.push(...pairs);
   }
   const baseline = evaluateDetector(corpus, {
     weights: prior.weights,
     minScore: prior.minScore,
-    thresholds: prior.thresholds,
   });
   return {
     folds,
     calibrated: computeMetrics(tp, fp, fn),
     prior: baseline.metrics,
-    calibratedMae: severityAgreement(severities).mae,
-    priorMae: severityAgreement(baseline.severities).mae,
   };
 }

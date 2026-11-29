@@ -68,8 +68,28 @@ const TEST_BASENAMES: readonly RegExp[] = [
 ];
 
 /** Keyword that marks a variable name or a label as holding a secret. */
-const SECRET_KEYWORD =
-  /(secret|token|passw(?:or)?d|pwd|api[_-]?key|apikey|access[_-]?key|private[ _-]?key|credential|auth[_-]?key)/i;
+export const SECRET_KEYWORD_SOURCE =
+  '(?:secret|token|passw(?:or)?d|pwd|api[_-]?key|access[_-]?key|private[ _-]?key|credential|auth[_-]?key|signing[_-]?key|encryption[_-]?key)';
+
+const SECRET_KEYWORD = new RegExp(SECRET_KEYWORD_SOURCE, 'i');
+
+/** Last word of a name that describes a secret instead of holding it: `tokenTtl`, `secretName`. */
+const NON_SECRET_SUFFIXES = new Set([
+  'name',
+  'id',
+  'ref',
+  'ttl',
+  'expiry',
+  'audience',
+  'url',
+  'path',
+  'field',
+  'cookie',
+  'header',
+  'pattern',
+  'length',
+  'type',
+]);
 
 /** How many characters to the left of a secret are inspected for a keyword. */
 const KEYWORD_WINDOW = 80;
@@ -106,6 +126,10 @@ const PLACEHOLDER_PATTERNS: readonly RegExp[] = [
   // Bounded repetitions keep these linear even on long values such as PEM bodies.
   /<[^<>]{1,64}>/, // <your-key>
   /\$\{[^{}]{1,64}\}/, // ${VAR}
+  /^\$\{[A-Za-z_]\w{0,63}(?:$|:[?+=-])/, // ${VAR:?message}, cut at the first space
+  /^ENC\[/, // sops ciphertext
+  /^\/\^/, // a regex literal: /^(?=.*[A-Z])...
+  /^\d{1,6}\s?(?:ms|milliseconds?|s|secs?|seconds?|m|mins?|minutes?|h|hours?|d|days?|w|weeks?)$/i,
   /\{\{[^{}]{1,64}\}\}/, // {{ var }}
   /%[A-Z_]{1,64}%/, // %VAR%
   /x{4,}/i,
@@ -118,6 +142,13 @@ const PLACEHOLDER_PATTERNS: readonly RegExp[] = [
 /** `getToken()`, `readSecret(`: a function call, not a literal. */
 const FUNCTION_CALL = /^[A-Za-z_$][\w$.]*\(/;
 const IDENTIFIER = /^[A-Za-z_$][\w$]{0,31}$/;
+/**
+ * `string):`, `password})`, `openai_api_key)\n`: an identifier that closes a parameter or
+ * argument list; `Configuration[`: an index access cut at the opening quote.
+ */
+const CODE_REFERENCE = /^[A-Za-z_$][\w$.]{0,63}(?:[\]}]{0,2}\)[:;{})\]]{0,3}(?:\\n)?|\[)$/;
+/** `tls-certificate`, `refresh_token`, `test-password-123`: plain words, not random text. */
+const WORDS = /^[A-Za-z]{1,32}(?:[-_][A-Za-z]{1,32}){1,8}(?:[-_]\d{1,4})?$/;
 
 /**
  * `config.secret`, `this.password`, `response.data.token`: a property access.
@@ -126,6 +157,20 @@ const IDENTIFIER = /^[A-Za-z_$][\w$]{0,31}$/;
 function isPropertyAccess(value: string): boolean {
   const segments = value.split('.');
   return segments.length > 1 && segments.every((segment) => IDENTIFIER.test(segment));
+}
+
+/**
+ * True for names that contain a secret-like word but cannot hold a secret:
+ * `secretName`, `TOKEN_EXPIRY`, `credentialsId`, `existingSecret`.
+ */
+export function isNonSecretName(name: string): boolean {
+  const words = name
+    .replaceAll(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .toLowerCase()
+    .split(/[_.-]+/)
+    .filter((word) => word.length > 0);
+  // `existingSecret` in Helm charts is the name of a Kubernetes Secret.
+  return NON_SECRET_SUFFIXES.has(words.at(-1) ?? '') || words.join('_') === 'existing_secret';
 }
 
 /** Normalizes a path: forward slashes, lower case, no leading `./` or `/`. */
@@ -170,7 +215,7 @@ export function keywordSignal(textBefore: string): number {
 /**
  * Likelihood in [0, 1] that the value is a placeholder rather than a real secret:
  * 1 for known placeholders and code references, 0.5 for weak hints
- * (only letters or only digits), 0 otherwise.
+ * (only letters, only digits or plain words), 0 otherwise.
  */
 export function placeholderSignal(value: string): number {
   const trimmed = value.trim();
@@ -180,9 +225,13 @@ export function placeholderSignal(value: string): number {
   if (
     PLACEHOLDER_PATTERNS.some((re) => re.test(trimmed)) ||
     FUNCTION_CALL.test(trimmed) ||
+    CODE_REFERENCE.test(trimmed) ||
     isPropertyAccess(trimmed)
   ) {
     return 1;
+  }
+  if (WORDS.test(trimmed)) {
+    return SECRET_KEYWORD.test(trimmed) ? 1 : 0.5;
   }
   if (/^[A-Za-z]+$/.test(trimmed) || /^\d+$/.test(trimmed)) {
     return 0.5;

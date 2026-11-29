@@ -1,4 +1,4 @@
-import type { RuleDefinition } from '../types.js';
+import type { CredentialClass, RuleDefinition } from '../types.js';
 
 export interface CustomRuleInput {
   /** Identifier assigned by the caller (e.g. the database id of the rule). */
@@ -8,6 +8,8 @@ export interface CustomRuleInput {
   /** Prior confidence in [0, 1]. Defaults to 0.6. */
   readonly confidence?: number;
   readonly keywords?: readonly string[];
+  /** Credential class for severity. Defaults to `limited`. */
+  readonly credentialClass?: CredentialClass;
 }
 
 export type CustomRuleError =
@@ -82,6 +84,7 @@ export function compileCustomRule(input: CustomRuleInput): CompileResult {
       pattern,
       secretGroup: countCaptureGroups(source) > 0 ? 1 : 0,
       confidence,
+      credentialClass: input.credentialClass ?? 'limited',
       ...(input.keywords && input.keywords.length > 0
         ? { keywords: input.keywords.map((keyword) => keyword.toLowerCase()) }
         : {}),

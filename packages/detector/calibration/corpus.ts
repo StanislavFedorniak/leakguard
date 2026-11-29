@@ -198,6 +198,8 @@ export const PACKAGE_ROOT = ((): string => {
 })();
 
 export const CORPUS_DIR = join(PACKAGE_ROOT, 'test', 'corpus');
+/** Measured only: never used for rules, heuristics or the grid search. */
+export const HOLDOUT_DIR = join(PACKAGE_ROOT, 'test', 'corpus-holdout');
 
 /** Loads and materializes the whole corpus. Deterministic for a given `seed`. */
 export function loadCorpus(dir = CORPUS_DIR, seed = 0): CorpusFile[] {

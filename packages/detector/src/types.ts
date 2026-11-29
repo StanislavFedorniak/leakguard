@@ -21,6 +21,15 @@ export type RuleCategory =
 
 export type RuleSource = 'builtin' | 'custom';
 
+/**
+ * What a leaked credential opens: `broad` (whole service or account), `limited`
+ * (one API, one channel, one session) or `test-mode` (no production data).
+ */
+export type CredentialClass = 'broad' | 'limited' | 'test-mode';
+
+/** Where the credential was found: a secrets/config file, other code, or tests and docs. */
+export type LocationClass = 'secrets' | 'code' | 'test';
+
 /** A detection rule: a regular expression plus metadata used for scoring. */
 export interface RuleDefinition {
   /** Stable identifier. Also used as an i18n key for remediation advice on the client. */
@@ -34,6 +43,15 @@ export interface RuleDefinition {
   readonly pattern: RegExp;
   /** Capture group that holds the secret itself. Defaults to the whole match (0). */
   readonly secretGroup?: number;
+  /**
+   * Capture group with the name the secret is assigned to. Names that cannot hold
+   * a secret (`tokenTtl`, `secretName`) are discarded, see `isNonSecretName`.
+   */
+  readonly nameGroup?: number;
+  /** The rule runs only on paths (normalized, lower-case) that match this pattern. */
+  readonly pathPattern?: RegExp;
+  /** Credential class for severity; `by-name` derives it from `nameGroup`. */
+  readonly credentialClass: CredentialClass | 'by-name';
   /**
    * Lower-case substrings at least one of which must be present for the rule
    * to run on a file or a line. A cheap pre-filter that skips most regex work.
@@ -70,19 +88,15 @@ export type SignalName = keyof SignalVector;
 /** Weights wᵢ of the linear scoring model `score = Σ wᵢ·sᵢ`. */
 export type ScoringWeights = Readonly<Record<SignalName, number>>;
 
-/** Lower bounds of the score for each severity above `low`. */
-export interface SeverityThresholds {
-  readonly medium: number;
-  readonly high: number;
-  readonly critical: number;
-}
-
 /** One detected secret occurrence. */
 export interface Detection {
   readonly ruleId: string;
   readonly category: RuleCategory;
+  /** `SEVERITY_MATRIX[credentialClass][location]`; independent of the score. */
   readonly severity: Severity;
-  /** Aggregated score in [0, 1]. */
+  readonly credentialClass: CredentialClass;
+  readonly location: LocationClass;
+  /** Confidence that this is a secret, in [0, 1]. */
   readonly score: number;
   readonly signals: SignalVector;
   /** 1-based line of the first character of the secret. */
@@ -120,7 +134,6 @@ export interface DetectorOptions {
   /** Additional rules, typically compiled with `compileCustomRule`. */
   readonly customRules?: readonly RuleDefinition[];
   readonly weights?: Partial<ScoringWeights>;
-  readonly thresholds?: Partial<SeverityThresholds>;
   /** Detections with a lower score are dropped. */
   readonly minScore?: number;
   /** Inputs longer than this (in characters) are skipped. */

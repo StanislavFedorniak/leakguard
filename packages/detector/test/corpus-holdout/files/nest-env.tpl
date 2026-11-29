@@ -1,0 +1,9 @@
+NODE_ENV=production
+PORT=3000
+DATABASE_URL="postgresql://shop:<<secret:password:critical>>@pg.internal:5432/shop?schema=public"
+JWT_ACCESS_SECRET=<<secret:hex32:critical>>
+JWT_ACCESS_TTL=900s
+JWT_REFRESH_SECRET=<<secret:base64:critical>>
+MAILGUN_API_KEY=<<secret:alnum32:high>>
+TELEGRAM_BOT_TOKEN=<<secret:alnum40:high>>
+COOKIE_NAME=shop_session

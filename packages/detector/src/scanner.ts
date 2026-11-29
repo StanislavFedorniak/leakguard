@@ -1,18 +1,20 @@
-import { isIgnoredByDefault, keywordSignal, pathSignals, placeholderSignal } from './context.js';
+import {
+  isIgnoredByDefault,
+  isNonSecretName,
+  keywordSignal,
+  normalizePath,
+  pathSignals,
+  placeholderSignal,
+} from './context.js';
 import type { PathSignals } from './context.js';
 import { entropySignal, shannonEntropy } from './entropy.js';
 import { IgnoreMatcher } from './ignore.js';
 import { buildLineIndex, locate } from './line-index.js';
 import { maskSecret } from './mask.js';
 import { BUILTIN_RULES } from './rules/builtin.js';
-import {
-  computeScore,
-  DEFAULT_MIN_SCORE,
-  DEFAULT_THRESHOLDS,
-  DEFAULT_WEIGHTS,
-  toSeverity,
-} from './scoring.js';
+import { computeScore, DEFAULT_MIN_SCORE, DEFAULT_WEIGHTS } from './scoring.js';
 import { SecretValue } from './secret-value.js';
+import { credentialClassOf, locationClassOf, severityOf } from './severity.js';
 import type {
   Detection,
   DetectorOptions,
@@ -20,7 +22,6 @@ import type {
   ScanInput,
   ScanResult,
   ScoringWeights,
-  SeverityThresholds,
   SignalVector,
 } from './types.js';
 
@@ -77,12 +78,19 @@ function* iterateLines(
   }
 }
 
+interface RuleMatch {
+  readonly secret: string;
+  readonly startOffset: number;
+  /** The name the secret is assigned to, when the rule captures it. */
+  readonly name: string | undefined;
+}
+
 /** Runs one rule on `text`, which starts at `baseOffset` in the content. */
 function* matchRule(
   { rule, regex }: CompiledRule,
   text: string,
   baseOffset: number,
-): Generator<{ secret: string; startOffset: number }> {
+): Generator<RuleMatch> {
   const group = rule.secretGroup ?? 0;
   for (const match of text.matchAll(regex)) {
     const raw = match[group];
@@ -90,11 +98,15 @@ function* matchRule(
     if (raw === undefined || span === undefined) {
       continue;
     }
+    const name = rule.nameGroup === undefined ? undefined : match[rule.nameGroup];
+    if (name !== undefined && isNonSecretName(name)) {
+      continue;
+    }
     // Surrounding whitespace is not part of the secret (a PEM body starts with "\n").
     const secret = raw.trim();
     if (secret.length > 0) {
       const leading = raw.length - raw.trimStart().length;
-      yield { secret, startOffset: baseOffset + span[0] + leading };
+      yield { secret, startOffset: baseOffset + span[0] + leading, name };
     }
   }
 }
@@ -138,15 +150,13 @@ export function createDetector(options: DetectorOptions = {}): Detector {
   ];
   const compiled = rules.map(compile);
   const weights: ScoringWeights = { ...DEFAULT_WEIGHTS, ...options.weights };
-  const thresholds: SeverityThresholds = { ...DEFAULT_THRESHOLDS, ...options.thresholds };
   const minScore = options.minScore ?? DEFAULT_MIN_SCORE;
   const maxContentLength = options.maxContentLength ?? DEFAULT_MAX_CONTENT_LENGTH;
   const maxLineLength = options.maxLineLength ?? DEFAULT_MAX_LINE_LENGTH;
 
   function evaluate(
     rule: RuleDefinition,
-    secret: string,
-    startOffset: number,
+    { secret, startOffset, name }: RuleMatch,
     content: string,
     lineStarts: readonly number[],
     paths: PathSignals,
@@ -176,12 +186,16 @@ export function createDetector(options: DetectorOptions = {}): Detector {
     if (score < minScore) {
       return null;
     }
+    const credentialClass = credentialClassOf(rule, name);
+    const location = locationClassOf(paths);
     const endOffset = startOffset + secret.length;
     const end = locate(lineStarts, endOffset);
     return {
       ruleId: rule.id,
       category: rule.category,
-      severity: toSeverity(score, thresholds),
+      severity: severityOf(credentialClass, location),
+      credentialClass,
+      location,
       score,
       signals,
       line: start.line,
@@ -207,9 +221,13 @@ export function createDetector(options: DetectorOptions = {}): Detector {
       return { detections: [], skipped: 'binary', skippedLongLines: 0 };
     }
 
-    // File-level keyword pre-filter: most files contain no keyword of most rules.
+    // Path filter and file-level keyword pre-filter: most files contain no keyword of most rules.
     const lowerContent = content.toLowerCase();
-    const applicable = compiled.filter(({ rule }) => hasKeyword(rule, lowerContent));
+    const normalizedPath = normalizePath(path);
+    const applicable = compiled.filter(
+      ({ rule }) =>
+        (rule.pathPattern?.test(normalizedPath) ?? true) && hasKeyword(rule, lowerContent),
+    );
     if (applicable.length === 0) {
       return { detections: [], skipped: null, skippedLongLines: 0 };
     }
@@ -217,8 +235,8 @@ export function createDetector(options: DetectorOptions = {}): Detector {
     const paths = pathSignals(path);
     const lineStarts = buildLineIndex(content);
     const candidates: Candidate[] = [];
-    const collect = (rule: RuleDefinition, secret: string, startOffset: number): void => {
-      const candidate = evaluate(rule, secret, startOffset, content, lineStarts, paths);
+    const collect = (rule: RuleDefinition, match: RuleMatch): void => {
+      const candidate = evaluate(rule, match, content, lineStarts, paths);
       if (candidate) {
         candidates.push(candidate);
       }
@@ -228,8 +246,8 @@ export function createDetector(options: DetectorOptions = {}): Detector {
     const singleLine = applicable.filter(({ rule }) => !rule.multiline);
 
     for (const entry of multiline) {
-      for (const { secret, startOffset } of matchRule(entry, content, 0)) {
-        collect(entry.rule, secret, startOffset);
+      for (const match of matchRule(entry, content, 0)) {
+        collect(entry.rule, match);
       }
     }
 
@@ -241,8 +259,8 @@ export function createDetector(options: DetectorOptions = {}): Detector {
       }
       const lowerLine = text.toLowerCase();
       for (const entry of singleLine.filter(({ rule }) => hasKeyword(rule, lowerLine))) {
-        for (const { secret, startOffset } of matchRule(entry, text, start)) {
-          collect(entry.rule, secret, startOffset);
+        for (const match of matchRule(entry, text, start)) {
+          collect(entry.rule, match);
         }
       }
     }

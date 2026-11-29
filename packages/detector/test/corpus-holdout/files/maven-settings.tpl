@@ -1,0 +1,13 @@
+<settings>
+  <servers>
+    <server>
+      <id>releases</id>
+      <username>ci</username>
+      <password><<secret:password:critical>></password>
+    </server>
+    <server>
+      <id>snapshots</id>
+      <password>${env.SNAPSHOT_PASSWORD}</password>
+    </server>
+  </servers>
+</settings>

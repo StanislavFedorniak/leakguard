@@ -53,8 +53,8 @@ const overlaps = (aStart: number, aEnd: number, bStart: number, bEnd: number): b
 
 /**
  * A place where at least one rule matched, with the signals of every matching rule.
- * The detector reports the location iff max(score of its candidates) ≥ minScore,
- * and the reported severity comes from that maximum (greedy overlap resolution).
+ * The detector reports the location iff max(score of its candidates) ≥ minScore
+ * (greedy overlap resolution keeps the maximum).
  */
 export interface Location {
   readonly path: string;

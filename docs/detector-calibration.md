@@ -5,8 +5,9 @@
 ## Corpus
 
 - Files: **99** (templates in `packages/detector/test/corpus/`)
-- Labeled secrets (positives): **98**; candidate locations without a secret (hard negatives): **67**
-- Positives no rule can match (false negatives for any weights): **12**
+- Labeled secrets (positives): **98**; candidate locations without a secret (hard negatives): **56**
+- Positives no rule can match (false negatives for any weights): **0**
+- Holdout: **34** files, **38** positives (`test/corpus-holdout/`): committed before the changes of #8 and used for measuring only
 
 | Kind                  | Count |
 | --------------------- | ----: |
@@ -32,99 +33,135 @@
 
 ## Search
 
-Exhaustive grid search over **10,149,867** points (w, θ). Objectives in order: max F₂ → min FP → min severity MAE → max severity accuracy → min distance to the prior.
-**96** points share the best (F₂, FP); for each of them 455 ordered threshold triples (grid 0.3 … 1) were tried.
+Exhaustive grid search over **10,149,867** points (w, θ). Objectives in order: max F₂ → min FP → min distance to the prior.
+**8,178** points share the best (F₂, FP).
 
 | Parameter         | Grid      | Expert prior | Calibrated |
 | ----------------- | --------- | -----------: | ---------: |
-| w(ruleConfidence) | 0.4 … 1   |          0.7 |    **0.5** |
-| w(entropy)        | 0 … 0.8   |         0.25 |    **0.5** |
-| w(sensitivePath)  | 0 … 0.4   |         0.15 |    **0.1** |
+| w(ruleConfidence) | 0.4 … 1   |          0.7 |    **0.7** |
+| w(entropy)        | 0 … 0.8   |         0.25 |    **0.3** |
+| w(sensitivePath)  | 0 … 0.4   |         0.15 |    **0.2** |
 | w(keyword)        | 0 … 0.4   |         0.15 |   **0.05** |
-| w(testPath)       | -0.6 … 0  |        -0.35 |      **0** |
-| w(placeholder)    | -1 … -0.2 |         -0.8 |   **-0.4** |
-| minScore          | 0.2 … 0.6 |          0.3 |    **0.5** |
-| t(medium)         | 0.3 … 1   |         0.45 |   **0.55** |
-| t(high)           | 0.3 … 1   |         0.65 |   **0.65** |
-| t(critical)       | 0.3 … 1   |         0.85 |    **0.9** |
+| w(testPath)       | -0.6 … 0  |        -0.35 |  **-0.05** |
+| w(placeholder)    | -1 … -0.2 |         -0.8 |   **-0.7** |
+| minScore          | 0.2 … 0.6 |          0.3 |    **0.4** |
 
-## Results on the corpus (real detector)
+## Iterations
 
-| Configuration |  TP |  FP |  FN | Precision | Recall |       F₂ |
-| ------------- | --: | --: | --: | --------: | -----: | -------: |
-| Expert prior  |  81 |  19 |  17 |    81.0 % | 82.7 % | **0.82** |
-| Calibrated    |  86 |  17 |  12 |    83.5 % | 87.8 % | **0.87** |
+Development corpus (rules were written for its errors, so the gain is optimistic):
+
+| Iteration                                                |  TP |  FP |  FN | Precision |  Recall |        F₂ | Severity accuracy | Severity MAE |
+| -------------------------------------------------------- | --: | --: | --: | --------: | ------: | --------: | ----------------: | -----------: |
+| Expert prior (rules of #3)                               |  81 |  19 |  17 |    81.0 % |  82.7 % | **0.823** |            40.7 % |         0.74 |
+| Calibrated weights (#5)                                  |  86 |  17 |  12 |    83.5 % |  87.8 % | **0.869** |            46.5 % |         0.65 |
+| New rules and severity matrix (#8), expert prior weights |  93 |   1 |   5 |    98.9 % |  94.9 % | **0.957** |            93.5 % |         0.06 |
+| New rules and severity matrix (#8), recalibrated         |  98 |   1 |   0 |    99.0 % | 100.0 % | **0.998** |            93.9 % |         0.06 |
+
+Holdout (neither rules nor weights were fitted on it):
+
+| Iteration                                                |  TP |  FP |  FN | Precision | Recall |        F₂ | Severity accuracy | Severity MAE |
+| -------------------------------------------------------- | --: | --: | --: | --------: | -----: | --------: | ----------------: | -----------: |
+| Expert prior (rules of #3)                               |  24 |   9 |  14 |    72.7 % | 63.2 % | **0.649** |            37.5 % |         0.75 |
+| Calibrated weights (#5)                                  |  25 |  10 |  13 |    71.4 % | 65.8 % | **0.668** |            40.0 % |         0.76 |
+| New rules and severity matrix (#8), expert prior weights |  25 |   5 |  13 |    83.3 % | 65.8 % | **0.687** |            80.0 % |         0.20 |
+| New rules and severity matrix (#8), recalibrated         |  26 |   6 |  12 |    81.3 % | 68.4 % | **0.707** |            80.8 % |         0.19 |
+
+## Results on the development corpus (real detector)
+
+| Configuration |  TP |  FP |  FN | Precision |  Recall |        F₂ |
+| ------------- | --: | --: | --: | --------: | ------: | --------: |
+| Expert prior  |  93 |   1 |   5 |    98.9 % |  94.9 % | **0.957** |
+| Calibrated    |  98 |   1 |   0 |    99.0 % | 100.0 % | **0.998** |
 
 5-fold cross-validation by files (calibrated on 4 folds, evaluated on the held-out one, TP/FP/FN summed over folds):
 
-| Configuration         |  TP |  FP |  FN | Precision | Recall |       F₂ |
-| --------------------- | --: | --: | --: | --------: | -----: | -------: |
-| Expert prior          |  81 |  19 |  17 |    81.0 % | 82.7 % | **0.82** |
-| Calibrated (held-out) |  83 |  17 |  15 |    83.0 % | 84.7 % | **0.84** |
+| Configuration         |  TP |  FP |  FN | Precision | Recall |        F₂ |
+| --------------------- | --: | --: | --: | --------: | -----: | --------: |
+| Expert prior          |  93 |   1 |   5 |    98.9 % | 94.9 % | **0.957** |
+| Calibrated (held-out) |  96 |   2 |   2 |    98.0 % | 98.0 % | **0.980** |
 
-Held-out severity MAE: expert prior 0.74, calibrated 0.71.
+## Severity
 
-| Configuration | Severity accuracy | Severity MAE (classes) |
-| ------------- | ----------------: | ---------------------: |
-| Expert prior  |            40.7 % |                   0.74 |
-| Calibrated    |            46.5 % |                   0.65 |
+Severity is the matrix `SEVERITY_MATRIX[credential class][location]` (src/severity.ts) and does not depend on the weights. The labels follow the same rubric, so these numbers measure how well the detector recognizes the credential class and the location, not an independent ground truth.
 
-Severity confusion matrix, calibrated (rows: expected, columns: reported):
+| Corpus      | Accuracy | MAE (classes) |
+| ----------- | -------: | ------------: |
+| Development |   93.9 % |          0.06 |
+| Holdout     |   80.8 % |          0.19 |
+
+Confusion matrix, development (rows: expected, columns: reported):
 
 |              | low | medium | high | critical |
 | ------------ | --: | -----: | ---: | -------: |
-| **low**      |   2 |      2 |    7 |        0 |
-| **medium**   |   0 |      3 |   14 |        0 |
-| **high**     |   1 |      1 |   21 |        6 |
-| **critical** |   0 |      2 |   13 |       14 |
+| **low**      |  11 |      0 |    0 |        0 |
+| **medium**   |   0 |     18 |    1 |        0 |
+| **high**     |   0 |      0 |   32 |        0 |
+| **critical** |   0 |      0 |    5 |       31 |
 
-### Remaining errors (calibrated)
+Confusion matrix, holdout (rows: expected, columns: reported):
 
-| Type | File                                  | Line | Rule / kind               | Preview           |  Score |
-| ---- | ------------------------------------- | ---: | ------------------------- | ----------------- | -----: |
-| FP   | `docker-compose.yml`                  |   13 | generic-secret-assignment | `****et`          | 0.7674 |
-| FP   | `deploy/k8s/deployment.yaml`          |   25 | generic-secret-assignment | `****te`          | 0.5211 |
-| FP   | `src/config.ts`                       |    7 | generic-secret-assignment | `****en`          | 0.5582 |
-| FP   | `server/src/auth/password.policy.ts`  |    2 | generic-secret-assignment | `****`            |  0.725 |
-| FP   | `server/src/auth/password.policy.ts`  |    4 | generic-secret-assignment | `****.{12`        | 0.5979 |
-| FP   | `server/src/auth/password.policy.ts`  |    7 | generic-secret-assignment | `****en`          |  0.569 |
-| FP   | `server/src/auth/password.policy.ts`  |    9 | generic-secret-assignment | `****`            |  0.725 |
-| FP   | `test/fixtures/users.json`            |    5 | generic-secret-assignment | `****23`          |  0.585 |
-| FP   | `server/test/auth.e2e-spec.ts`        |    7 | generic-secret-assignment | `****`            | 0.6549 |
-| FP   | `internal/config/config_test.go`      |    8 | generic-secret-assignment | `****`            | 0.6648 |
-| FP   | `deploy/helm/values.yaml`             |   12 | generic-secret-assignment | `****`            | 0.6324 |
-| FP   | `deploy/k8s/configmap.yaml`           |    9 | generic-secret-assignment | `****`            | 0.6324 |
-| FP   | `secrets/prod.enc.yaml`               |    1 | generic-secret-assignment | `****CM`          |   0.75 |
-| FP   | `secrets/prod.enc.yaml`               |    2 | generic-secret-assignment | `****CM`          |   0.75 |
-| FP   | `notebooks/analysis.ipynb`            |    8 | generic-secret-assignment | `****\n`          | 0.5523 |
-| FP   | `client/src/api/http.ts`              |    3 | generic-secret-assignment | `****`            |  0.725 |
-| FP   | `Jenkinsfile`                         |    6 | generic-secret-assignment | `****en`          | 0.6733 |
-| FN   | `deploy/.env.production`              |    2 | password                  | expected critical |        |
-| FN   | `src/Api/appsettings.Production.json` |   21 | base64                    | expected critical |        |
-| FN   | `scripts/deploy.sh`                   |    8 | alnum40                   | expected medium   |        |
-| FN   | `server/db/seed.sql`                  |    2 | password                  | expected high     |        |
-| FN   | `.docker/config.json`                 |    4 | base64                    | expected high     |        |
-| FN   | `.pgpass`                             |    1 | password                  | expected critical |        |
-| FN   | `config/database.php`                 |    9 | password                  | expected critical |        |
-| FN   | `public/wp-config.php`                |    4 | password                  | expected critical |        |
-| FN   | `public/wp-config.php`                |    6 | base64                    | expected critical |        |
-| FN   | `config/master.key`                   |    1 | hex32                     | expected critical |        |
-| FN   | `notebooks/analysis.ipynb`            |    7 | alnum40                   | expected medium   |        |
-| FN   | `Makefile`                            |    4 | password                  | expected high     |        |
+|              | low | medium | high | critical |
+| ------------ | --: | -----: | ---: | -------: |
+| **low**      |   3 |      0 |    0 |        0 |
+| **medium**   |   0 |      3 |    1 |        0 |
+| **high**     |   0 |      1 |    9 |        0 |
+| **critical** |   0 |      0 |    3 |        6 |
+
+## Remaining errors
+
+### Development corpus
+
+| Type | File                           | Line | Rule / kind               | Preview |  Score |
+| ---- | ------------------------------ | ---: | ------------------------- | ------- | -----: |
+| FP   | `server/test/auth.e2e-spec.ts` |    7 | generic-secret-assignment | `****`  | 0.5029 |
+
+### Holdout (not used to change rules; see #8)
+
+| Type | File                                   | Line | Rule / kind               | Preview           |  Score |
+| ---- | -------------------------------------- | ---: | ------------------------- | ----------------- | -----: |
+| FP   | `src/main.rs`                          |    7 | generic-secret-assignment | `****`            | 0.5109 |
+| FP   | `.circleci/config.yml`                 |    8 | generic-secret-assignment | `****RD`          |   0.72 |
+| FP   | `deploy/k8s/sealed-secret.yaml`        |    7 | generic-secret-assignment | `****bE==`        | 0.5156 |
+| FP   | `deploy/k8s/sealed-secret.yaml`        |    8 | generic-secret-assignment | `****p0==`        | 0.4841 |
+| FP   | `tests/Shop.Tests/AuthTests.cs`        |    8 | generic-secret-assignment | `****`            | 0.5135 |
+| FP   | `tools/Publish.ps1`                    |    4 | generic-secret-assignment | `****cret`        |  0.512 |
+| FN   | `apps/api/src/auth/auth.module.ts`     |    4 | alnum40                   | expected high     |        |
+| FN   | `app/build.gradle.kts`                 |    5 | password-short            | expected high     |        |
+| FN   | `.m2/settings.xml`                     |    6 | password                  | expected critical |        |
+| FN   | `config/settings.toml`                 |    7 | base64                    | expected critical |        |
+| FN   | `azure-pipelines.yml`                  |    5 | alnum40                   | expected medium   |        |
+| FN   | `.circleci/config.yml`                 |   11 | password                  | expected high     |        |
+| FN   | `deploy/nginx/shop.conf`               |    5 | alnum40                   | expected medium   |        |
+| FN   | `.netrc`                               |    3 | password                  | expected critical |        |
+| FN   | `deploy/docker-compose.prod.yml`       |    7 | password-short            | expected critical |        |
+| FN   | `web/app.py`                           |    4 | hex32                     | expected high     |        |
+| FN   | `db/migrations/V7__reporting_user.sql` |    1 | password                  | expected high     |        |
+| FN   | `tools/Publish.ps1`                    |    2 | password                  | expected high     |        |
 
 ## Comparison with gitleaks
 
-Line-level matching (a finding matches a secret when their line ranges intersect), gitleaks 8.30.1 (`gitleaks dir`, default configuration) on the materialized corpus.
+Line-level matching (a finding matches a secret when their line ranges intersect), gitleaks 8.30.1 (`gitleaks dir`, default configuration) on the materialized corpora.
 
-| Tool                   |  TP |  FP |  FN | Precision | Recall |       F₂ |
-| ---------------------- | --: | --: | --: | --------: | -----: | -------: |
-| LeakGuard (calibrated) |  86 |  17 |  12 |    83.5 % | 87.8 % | **0.87** |
-| gitleaks               |  58 |   3 |  40 |    95.1 % | 59.2 % | **0.64** |
+Development corpus:
+
+| Tool                   |  TP |  FP |  FN | Precision |  Recall |        F₂ |
+| ---------------------- | --: | --: | --: | --------: | ------: | --------: |
+| LeakGuard (calibrated) |  98 |   1 |   0 |    99.0 % | 100.0 % | **0.998** |
+| gitleaks               |  58 |   3 |  40 |    95.1 % |  59.2 % | **0.640** |
+
+Holdout:
+
+| Tool                   |  TP |  FP |  FN | Precision | Recall |        F₂ |
+| ---------------------- | --: | --: | --: | --------: | -----: | --------: |
+| LeakGuard (calibrated) |  26 |   6 |  12 |    81.3 % | 68.4 % | **0.707** |
+| gitleaks               |  18 |   2 |  20 |    90.0 % | 47.4 % | **0.523** |
 
 ## Threats to validity
 
 - The corpus is synthetic and was written by the authors of the detector, who know its rules; the comparison with gitleaks is therefore biased in favour of LeakGuard.
 - Labels follow a fixed rubric (`test/corpus/README.md`) but come from a single annotator.
 - Generated tokens start with `FAKE`, which slightly lowers their entropy compared with real keys.
-- The corpus is small; the cross-validation above, not the in-sample result, estimates how the calibrated values generalize.
-- A linear score both gates detection and ranks severity; the rubric (credential class × location) is only partly expressible with the current signals, which limits severity accuracy.
+- Cross-validation re-fits only the weights, while the rules of #8 were written for errors of the same development corpus; its estimate is optimistic. The holdout is the fairer number.
+- The holdout is small: the change between iterations is a few findings, so treat differences of a few hundredths of F₂ as indicative only.
+- The holdout has the same author as the rules, so it is held out but not independent.
+- Severity labels were assigned with the rubric that the severity matrix implements, so severity accuracy is not evidence that the rubric itself is right.

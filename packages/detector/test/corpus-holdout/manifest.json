@@ -1,0 +1,175 @@
+{
+  "$comment": "Held-out corpus: never used for rules, heuristics or calibration. See README.md.",
+  "files": [
+    {
+      "template": "nest-env.tpl",
+      "path": "apps/api/.env",
+      "description": "NestJS + Prisma environment file."
+    },
+    {
+      "template": "prisma-schema.tpl",
+      "path": "apps/api/prisma/schema.prisma",
+      "description": "Prisma schema that only references env()."
+    },
+    {
+      "template": "nest-auth-dto.tpl",
+      "path": "apps/api/src/auth/dto/login.dto.ts",
+      "description": "DTO with password fields and validation messages."
+    },
+    {
+      "template": "nest-jwt-module.tpl",
+      "path": "apps/api/src/auth/auth.module.ts",
+      "description": "JWT module with a hard-coded fallback secret."
+    },
+    {
+      "template": "gradle-props.tpl",
+      "path": "gradle.properties",
+      "description": "Gradle properties with signing and repository credentials."
+    },
+    {
+      "template": "android-build.tpl",
+      "path": "app/build.gradle.kts",
+      "description": "Android signing config reading properties, plus literals."
+    },
+    {
+      "template": "kotlin-client.tpl",
+      "path": "app/src/main/java/com/shop/net/ApiClient.kt",
+      "description": "Kotlin client that takes the token as a parameter."
+    },
+    {
+      "template": "maven-settings.tpl",
+      "path": ".m2/settings.xml",
+      "description": "Maven settings with a server password in an XML element."
+    },
+    {
+      "template": "rust-main.tpl",
+      "path": "src/main.rs",
+      "description": "Rust service with a hard-coded webhook and a Redis URI."
+    },
+    {
+      "template": "rust-config.tpl",
+      "path": "config/settings.toml",
+      "description": "TOML settings with service credentials."
+    },
+    {
+      "template": "elixir-runtime.tpl",
+      "path": "config/runtime.exs",
+      "description": "Phoenix runtime configuration."
+    },
+    {
+      "template": "azure-pipelines.tpl",
+      "path": "azure-pipelines.yml",
+      "description": "Pipeline variables: one literal token, the rest references."
+    },
+    {
+      "template": "circleci.tpl",
+      "path": ".circleci/config.yml",
+      "description": "CircleCI job with credentials on the command line."
+    },
+    {
+      "template": "pulumi-stack.tpl",
+      "path": "Pulumi.prod.yaml",
+      "description": "Pulumi stack with encrypted secrets only."
+    },
+    {
+      "template": "nginx-conf.tpl",
+      "path": "deploy/nginx/shop.conf",
+      "description": "Reverse proxy that injects an upstream credential."
+    },
+    {
+      "template": "postman.tpl",
+      "path": "postman/shop.postman_collection.json",
+      "description": "Postman collection with a saved bearer token."
+    },
+    {
+      "template": "r-analysis.tpl",
+      "path": "analysis/report.R",
+      "description": "R script connecting to a database."
+    },
+    {
+      "template": "netrc.tpl",
+      "path": ".netrc",
+      "description": "netrc credentials."
+    },
+    {
+      "template": "k8s-sealed.tpl",
+      "path": "deploy/k8s/sealed-secret.yaml",
+      "description": "Sealed Secret: ciphertext only."
+    },
+    {
+      "template": "k8s-external.tpl",
+      "path": "deploy/k8s/external-secret.yaml",
+      "description": "ExternalSecret that references a vault path."
+    },
+    {
+      "template": "k8s-fluentd.tpl",
+      "path": "deploy/k8s/fluentd-secret.yaml",
+      "description": "Kubernetes Secret with stringData for a log shipper."
+    },
+    {
+      "template": "compose-prod.tpl",
+      "path": "deploy/docker-compose.prod.yml",
+      "description": "Production compose file."
+    },
+    {
+      "template": "cs-tests.tpl",
+      "path": "tests/Shop.Tests/AuthTests.cs",
+      "description": "C# tests with dummy passwords and one real-format token."
+    },
+    {
+      "template": "py-settings-test.tpl",
+      "path": "tests/test_settings.py",
+      "description": "pytest file with monkeypatched variables."
+    },
+    {
+      "template": "flask-app.tpl",
+      "path": "web/app.py",
+      "description": "Flask application with a literal secret key."
+    },
+    {
+      "template": "laravel-lang.tpl",
+      "path": "resources/lang/en/passwords.php",
+      "description": "Laravel language lines about passwords."
+    },
+    {
+      "template": "openapi.tpl",
+      "path": "docs/openapi.yaml",
+      "description": "OpenAPI document with example values."
+    },
+    {
+      "template": "design-tokens.tpl",
+      "path": "web/src/theme/tokens.ts",
+      "description": "Design tokens, not credentials."
+    },
+    {
+      "template": "go-oauth.tpl",
+      "path": "internal/oauth/google.go",
+      "description": "Go OAuth client with a literal client secret."
+    },
+    {
+      "template": "sql-user.tpl",
+      "path": "db/migrations/V7__reporting_user.sql",
+      "description": "SQL migration creating a MySQL user."
+    },
+    {
+      "template": "ps-publish.tpl",
+      "path": "tools/Publish.ps1",
+      "description": "PowerShell script with a secure string made from a literal."
+    },
+    {
+      "template": "ssh-key.tpl",
+      "path": "deploy/keys/deploy_rsa",
+      "description": "Deployment private key."
+    },
+    {
+      "template": "pnp-checksums.tpl",
+      "path": ".pnp.cjs",
+      "description": "Generated package map with checksums."
+    },
+    {
+      "template": "vue-login.tpl",
+      "path": "web/src/views/Login.vue",
+      "description": "Vue login form."
+    }
+  ]
+}
