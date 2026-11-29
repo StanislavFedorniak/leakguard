@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  computeScore,
-  DEFAULT_THRESHOLDS,
-  DEFAULT_WEIGHTS,
-  SIGNAL_NAMES,
-  toSeverity,
-} from '../src/scoring.js';
+import { computeScore, DEFAULT_WEIGHTS, SIGNAL_NAMES } from '../src/scoring.js';
 import type { ScoringWeights, SignalVector } from '../src/types.js';
 
 const zero: SignalVector = {
@@ -60,24 +54,5 @@ describe('computeScore', () => {
 
   it('every signal has a weight', () => {
     expect(Object.keys(DEFAULT_WEIGHTS).toSorted()).toEqual(SIGNAL_NAMES.toSorted());
-  });
-});
-
-describe('toSeverity', () => {
-  const thresholds = { medium: 0.45, high: 0.65, critical: 0.85 };
-  it.each([
-    [0, 'low'],
-    [0.44, 'low'],
-    [0.45, 'medium'],
-    [0.65, 'high'],
-    [0.85, 'critical'],
-    [1, 'critical'],
-  ] as const)('%d → %s', (score, severity) => {
-    expect(toSeverity(score, thresholds)).toBe(severity);
-  });
-
-  it('thresholds are ordered', () => {
-    expect(DEFAULT_THRESHOLDS.medium).toBeLessThan(DEFAULT_THRESHOLDS.high);
-    expect(DEFAULT_THRESHOLDS.high).toBeLessThan(DEFAULT_THRESHOLDS.critical);
   });
 });

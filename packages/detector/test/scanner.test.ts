@@ -70,7 +70,7 @@ describe('scanText', () => {
     expect(detections).toHaveLength(1);
     expect(detections[0]).toMatchObject({
       ruleId: 'private-key',
-      severity: 'critical',
+      severity: 'high',
       line: 3,
       column: 1,
       endLine: 8,
@@ -120,16 +120,13 @@ describe('scanText', () => {
     ).toHaveLength(0);
   });
 
-  it('applies custom weights, thresholds and minimum score', () => {
+  it('applies custom weights and minimum score', () => {
     const content = `x = ${fake.googleApiKey()}`;
     const strict = scanText({ path: 'a.ts', content }, { minScore: 0.99 });
     expect(strict.detections).toHaveLength(0);
 
-    const lenient = scanText(
-      { path: 'a.ts', content },
-      { weights: { ruleConfidence: 1 }, thresholds: { critical: 0.5 } },
-    );
-    expect(lenient.detections[0]?.severity).toBe('critical');
+    const lenient = scanText({ path: 'a.ts', content }, { weights: { ruleConfidence: 1 } });
+    expect(lenient.detections[0]?.score).toBe(1);
   });
 });
 

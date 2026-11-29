@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   isIgnoredByDefault,
+  isNonSecretName,
   keywordSignal,
   normalizePath,
   pathSignals,
@@ -94,6 +95,27 @@ describe('keywordSignal', () => {
   });
 });
 
+describe('isNonSecretName', () => {
+  it.each([
+    'secretName',
+    'TOKEN_EXPIRY',
+    'credentialsId',
+    'AUTH_TOKEN_TTL',
+    'existingSecret',
+    'PASSWORD_RESET_URL',
+    'password-pattern',
+  ])('%s cannot hold a secret', (name) => {
+    expect(isNonSecretName(name)).toBe(true);
+  });
+
+  it.each(['DB_PASSWORD', 'clientSecret', 'apiToken', 'secretKeyBase', 'tokenidentity', ''])(
+    '%j may hold a secret',
+    (name) => {
+      expect(isNonSecretName(name)).toBe(false);
+    },
+  );
+});
+
 describe('placeholderSignal', () => {
   it.each([
     'changeme',
@@ -114,11 +136,22 @@ describe('placeholderSignal', () => {
     'placeholder-value',
     'dummy-token-123',
     '00000000000000',
+    '${JWT_SECRET:?set',
+    '${REDIS_PASSWORD:-',
+    'string):',
+    'password})',
+    'builder.Configuration[',
+    'openai_api_key)\\n',
+    '/^(?=.*[A-Z]).{12,}$/',
+    '15minutes',
+    'ENC[AES256_GCM',
+    'refresh_token',
+    'test-password-123',
   ])('%j is a placeholder', (value) => {
     expect(placeholderSignal(value)).toBe(1);
   });
 
-  it.each(['PasswordHash', '12345678'])('%j is a weak placeholder', (value) => {
+  it.each(['PasswordHash', '12345678', 'tls-certificate'])('%j is a weak placeholder', (value) => {
     expect(placeholderSignal(value)).toBe(0.5);
   });
 

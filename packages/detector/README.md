@@ -32,8 +32,8 @@ for (const d of detections) {
    (4096) are skipped. Multi-line rules (PEM keys) run on the whole content.
 4. **Signals** (each in `[0, 1]`): rule confidence, normalized Shannon entropy,
    sensitive path, secret-like keyword before the value, test/example path, placeholder.
-5. **Scoring:** `score = clamp(Σ wᵢ·sᵢ, 0, 1)`, mapped to `low / medium / high / critical`
-   by thresholds. Detections below `minScore` are dropped.
+5. **Scoring:** `score = clamp(Σ wᵢ·sᵢ, 0, 1)`. Detections below `minScore` are dropped.
+   Severity does not use the score (see [Severity](#severity)).
 6. **Overlap resolution:** greedy selection by descending score, so a specific rule wins
    over `generic-secret-assignment` on the same value.
 
@@ -50,14 +50,25 @@ values are kept in `calibration/prior.ts` for comparison.
 
 | Signal         | Weight | Expert prior |
 | -------------- | ------ | ------------ |
-| ruleConfidence | 0.50   | 0.70         |
-| entropy        | 0.50   | 0.25         |
-| sensitivePath  | 0.10   | 0.15         |
+| ruleConfidence | 0.70   | 0.70         |
+| entropy        | 0.30   | 0.25         |
+| sensitivePath  | 0.20   | 0.15         |
 | keyword        | 0.05   | 0.15         |
-| testPath       | 0.00   | −0.35        |
-| placeholder    | −0.40  | −0.80        |
+| testPath       | −0.05  | −0.35        |
+| placeholder    | −0.70  | −0.80        |
 
-Thresholds: medium ≥ 0.55, high ≥ 0.65, critical ≥ 0.90; `minScore` = 0.5.
+`minScore` = 0.4 (expert prior 0.3).
+
+### Severity
+
+`severity = M[credential class][location]`: what the credential opens × where it lies.
+Well-known formats have a fixed class; generic matches derive it from the variable name.
+
+|             | secrets/config file | other code | tests, docs |
+| ----------- | ------------------- | ---------- | ----------- |
+| `broad`     | critical            | high       | low         |
+| `limited`   | high                | medium     | low         |
+| `test-mode` | medium              | medium     | low         |
 
 ## Built-in rules
 
@@ -73,6 +84,12 @@ Thresholds: medium ≥ 0.55, high ≥ 0.65, critical ≥ 0.90; `minScore` = 0.5.
 | `private-key`                                | PEM private keys (RSA, EC, DSA, OpenSSH, PGP)                                   |
 | `postgres-uri` / `mysql-uri` / `mongodb-uri` | Passwords in connection URIs                                                    |
 | `sqlserver-connection-string`                | `Password=` in ADO.NET connection strings                                       |
+| `redis-uri`                                  | Passwords in `redis://` / `rediss://` URIs                                      |
+| `authorization-header`                       | Literal `Authorization: Bearer/Basic …` values                                  |
+| `sql-password`                               | `WITH PASSWORD '…'` in SQL                                                      |
+| `credential-call`                            | `define('DB_PASSWORD', '…')`, `env('X_SECRET', '…')`                            |
+| `cli-password`                               | `docker login -p …`                                                             |
+| `pgpass` / `docker-auth` / `key-file`        | `.pgpass`, Docker `config.json`, Rails `master.key` (path-bound rules)          |
 | `generic-secret-assignment`                  | `password = …`, `"apiKey": "…"` and similar assignments                         |
 
 Custom rules are validated by `compileCustomRule`, which rejects invalid syntax,
@@ -95,7 +112,8 @@ const candidates = groupDetections(located, {
   ones (PEM bodies are wrapped differently in different files).
 - The fingerprint depends **only on the secret**, so one key in many files, commits or
   under different rules becomes one `FindingCandidate` with many occurrences.
-  Rule, severity, score and preview come from the strongest occurrence.
+  Rule, severity, score and preview come from the strongest occurrence: the worst
+  severity first, then the highest score.
 - Suppressed fingerprints are kept with `suppressed: true`. The caller records the
   occurrence but does not reopen the finding or alert.
 - `createLocalFingerprinter()` is FNV-1a 64-bit for in-browser grouping only. It is
@@ -124,21 +142,23 @@ matching rule wins, and nothing inside an ignored directory can be re-included.
 npm run calibrate -w @leakguard/detector
 ```
 
-Searches the weights, `minScore` and severity thresholds on the labeled corpus in
+Searches the weights and `minScore` on the labeled corpus in
 `test/corpus/` (99 files, 98 synthetic secrets; see its README for the labeling rubric)
 and writes [`docs/detector-calibration.md`](../../docs/detector-calibration.md).
 The command exits with code 1 when the values in `src/scoring.ts` differ from the
 calibrated ones.
 
-- **Model.** A location is reported iff `max score(w) ≥ θ`; severity comes from
-  thresholds on the same score. Candidates are collected once per rule (with all other
-  rules disabled), so the search reproduces overlap resolution exactly and only has to
-  recompute `Σ wᵢ·sᵢ` per grid point.
-- **Objective (lexicographic).** max F₂ → min FP → min severity MAE (with thresholds
-  searched for each candidate) → max severity accuracy → min distance to the expert
-  prior. F₂ weighs recall four times as much as precision.
-- **Validation.** 5-fold cross-validation by files estimates generalization; the line-level
-  comparison with gitleaks uses `--materialize DIR` and `--gitleaks report.json`.
+- **Model.** A location is reported iff `max score(w) ≥ θ`. Candidates are collected once
+  per rule (with all other rules disabled), so the search reproduces overlap resolution
+  exactly and only has to recompute `Σ wᵢ·sᵢ` per grid point.
+- **Objective (lexicographic).** max F₂ → min FP → min distance to the expert prior.
+  F₂ weighs recall four times as much as precision.
+- **Validation.** 5-fold cross-validation by files, plus a holdout corpus
+  (`test/corpus-holdout/`) that is never used for rules or weights. The line-level
+  comparison with gitleaks uses `--materialize DIR`, `--materialize-holdout DIR`,
+  `--gitleaks report.json` and `--gitleaks-holdout report.json`.
+- **History.** Earlier engine versions are frozen in `calibration/history.json` and shown
+  in the iteration table of the report.
 
 The calibration tooling uses Node APIs and has its own `tsconfig.calibration.json`;
 the engine in `src/` stays platform-neutral.
@@ -150,9 +170,10 @@ npm test -w @leakguard/detector
 npm run test:cov -w @leakguard/detector   # coverage thresholds: 90 %
 ```
 
-`calibration/calibration.test.ts` is the regression test on the corpus: F₂ and recall
-of the default configuration must stay ≥ 0.85, every miss must be a known gap that no
-rule matches, and the search model must predict exactly what the real detector reports.
+`calibration/calibration.test.ts` is the regression test: F₂ and recall of the default
+configuration must stay ≥ 0.98 on the development corpus, every miss must be a known gap
+that no rule matches, F₂ on the holdout must not drop, and the search model must predict
+exactly what the real detector reports.
 
 Tests use only synthetic secrets generated at runtime from a seeded PRNG
 (`test/helpers/fake-secrets.ts`), so no token-shaped literal exists in the repository.

@@ -26,7 +26,7 @@ export interface FindingOccurrence {
 
 /**
  * One secret, possibly seen in many files and commits. Rule, severity, score and preview
- * are taken from its strongest occurrence. Contains no raw secret.
+ * are taken from its strongest occurrence (severity, then score). Contains no raw secret.
  */
 export interface FindingCandidate {
   readonly fingerprint: string;
@@ -55,6 +55,15 @@ export function severityRank(severity: Severity): number {
   return SEVERITIES.indexOf(severity);
 }
 
+/**
+ * The worst location decides: a key in `.env` stays critical even if its copy in a
+ * test got a higher score.
+ */
+function isStronger(a: Detection, b: Detection): boolean {
+  const bySeverity = severityRank(a.severity) - severityRank(b.severity);
+  return bySeverity > 0 || (bySeverity === 0 && a.score > b.score);
+}
+
 function occurrenceKey(item: LocatedDetection): string {
   const { detection } = item;
   return `${item.commitSha ?? ''}\u0000${item.path}\u0000${detection.line}:${detection.column}`;
@@ -79,7 +88,7 @@ export function groupDetections(
     if (!group) {
       group = { best: detection, occurrences: new Map() };
       groups.set(fingerprint, group);
-    } else if (detection.score > group.best.score) {
+    } else if (isStronger(detection, group.best)) {
       group.best = detection;
     }
     const key = occurrenceKey(item);
