@@ -6,6 +6,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import type { ApiEnvironmentVariables } from '../../config/env.validation.js';
 import { RequestRedisModule } from '../../redis/redis.module.js';
 import { GitHubModule } from '../github/github.module.js';
+import { UserAccessSyncModule } from '../installations/user-access-sync.module.js';
 import { UsersModule } from '../users/users.module.js';
 import { AuthCookies } from './auth-cookies.js';
 import { JWT_ISSUER, SESSION_TTL_SECONDS } from './auth.constants.js';
@@ -20,6 +21,7 @@ import { SessionGuard } from './session.guard.js';
   imports: [
     GitHubModule,
     UsersModule,
+    UserAccessSyncModule,
     RequestRedisModule,
     // Applied only where ThrottlerGuard is used: the sign-in endpoints.
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 20 }]),

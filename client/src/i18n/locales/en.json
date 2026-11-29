@@ -50,6 +50,48 @@
   "repositories": {
     "title": "Repositories",
     "open": "Go to repositories",
-    "comingSoon": "Your repositories will appear here soon."
+    "loading": "Loading repositories…",
+    "unavailable": "Could not load the repositories. Try again later.",
+    "search": "Repository name",
+    "find": "Find",
+    "account": "Account",
+    "allAccounts": "All accounts",
+    "private": "Private",
+    "public": "Public",
+    "noRepositories": {
+      "title": "No repositories",
+      "description": "Choose repositories on GitHub, or refresh the access if it has just changed."
+    },
+    "nothingFound": {
+      "title": "Nothing found",
+      "description": "No repository matches the filters."
+    }
+  },
+  "installations": {
+    "title": "Accounts",
+    "install": "Install on GitHub",
+    "configure": "Choose repositories",
+    "refresh": "Refresh access",
+    "suspended": "Suspended",
+    "syncing": "Checking role…",
+    "unavailable": "Could not load your accounts. Try again later.",
+    "type": {
+      "user": "Personal",
+      "organization": "Organization"
+    },
+    "role": {
+      "owner": "Owner",
+      "member": "Member"
+    },
+    "none": {
+      "title": "LeakGuard is not installed yet",
+      "description": "Install it on your account or organization and choose the repositories to check."
+    }
+  },
+  "pagination": {
+    "navigation": "Pages",
+    "previous": "Previous",
+    "next": "Next",
+    "position": "Page {{page}} of {{total}}"
   }
 }

@@ -5,7 +5,7 @@ import { REDIS_CONNECTION, RedisModule } from '../redis/redis.module.js';
 import { QueueName } from './queue.constants.js';
 
 /**
- * BullMQ setup and registration of the scan queues.
+ * BullMQ setup and registration of the queues.
  * The API only adds jobs; the worker process registers the processors.
  */
 @Module({
@@ -23,7 +23,7 @@ import { QueueName } from './queue.constants.js';
         },
       }),
     }),
-    BullModule.registerQueue({ name: QueueName.ScanInitial }, { name: QueueName.ScanIncremental }),
+    BullModule.registerQueue(...Object.values(QueueName).map((name) => ({ name }))),
   ],
   exports: [BullModule],
 })

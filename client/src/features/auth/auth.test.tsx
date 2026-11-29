@@ -1,38 +1,16 @@
 import type { CurrentUser } from '@leakguard/shared';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { routes } from '@/app/router';
+import { mockApi, openApp as open } from '@/test/app';
 
 const user: CurrentUser = { id: '1', login: 'octocat', avatarUrl: 'https://avatars.test/1' };
 
-/** Answers of the API by "METHOD path"; anything else is a 503. */
-function mockApi(answers: Record<string, { status: number; body?: unknown }>) {
-  const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
-    const path = typeof input === 'string' ? input.replace('/api/v1', '') : '';
-    const answer = answers[`${init?.method ?? 'GET'} ${path}`] ?? { status: 503, body: {} };
-    const body = answer.body === undefined ? null : JSON.stringify(answer.body);
-    return new Response(body, { status: answer.status });
-  });
-  vi.stubGlobal('fetch', fetchMock);
-  return fetchMock;
-}
-
-function open(path: string) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(
-    <QueryClientProvider client={client}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
-  );
-  return { router, client };
-}
-
 const guest = { 'GET /auth/me': { status: 401, body: {} } };
-const signedIn = { 'GET /auth/me': { status: 200, body: user } };
+const signedIn = {
+  'GET /auth/me': { status: 200, body: user },
+  'GET /installations': { status: 200, body: { items: [], installUrl: 'https://github.test/x' } },
+};
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -88,6 +66,21 @@ describe('signed-in user', () => {
 
     await screen.findByRole('heading', { name: 'Repositories' });
     expect(router.state.location.pathname).toBe('/repositories');
+  });
+
+  it('sees why a refresh of the access failed', async () => {
+    mockApi(signedIn);
+    open('/login?error=github_error');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('GitHub did not confirm');
+  });
+
+  it('is sent to the login page when the session ends', async () => {
+    mockApi({ ...signedIn, 'GET /installations': { status: 401, body: {} } });
+    const { router } = open('/repositories');
+
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/login');
   });
 
   it('signs out, and cached data of the account is removed', async () => {

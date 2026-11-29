@@ -4,6 +4,7 @@ import { Finding } from '../modules/findings/finding.entity.js';
 import { InstallationMember } from '../modules/installations/installation-member.entity.js';
 import { Installation } from '../modules/installations/installation.entity.js';
 import { Notification } from '../modules/notifications/notification.entity.js';
+import { RepositoryAccess } from '../modules/repositories/repository-access.entity.js';
 import { RepositoryEntity } from '../modules/repositories/repository.entity.js';
 import { CustomRule } from '../modules/rules/custom-rule.entity.js';
 import { IgnorePath } from '../modules/rules/ignore-path.entity.js';
@@ -19,6 +20,7 @@ export const ENTITIES = [
   Installation,
   InstallationMember,
   RepositoryEntity,
+  RepositoryAccess,
   Scan,
   ScannedCommit,
   Finding,

@@ -13,7 +13,8 @@ export function LoginPage() {
   // Anyone can craft the URL, so only known codes are shown.
   const error = LOGIN_ERRORS.find((code) => code === params.get('error'));
 
-  if (user) {
+  // A failed refresh of the access leaves the user signed in, and the reason must be visible.
+  if (user && !error) {
     return <Navigate to="/repositories" replace />;
   }
   return (

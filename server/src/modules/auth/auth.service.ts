@@ -3,6 +3,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import type { LoginError } from '@leakguard/shared';
 import { GITHUB_OAUTH_CLIENT, type GitHubOAuthClient } from '../github/github-oauth-client.js';
+import { UserAccessSyncService } from '../installations/user-access-sync.service.js';
 import { UsersService } from '../users/users.service.js';
 import { LoginAttemptStore } from './login-attempt-store.js';
 import { SessionStore } from './session-store.js';
@@ -19,6 +20,8 @@ export interface CallbackParams {
   readonly cookieState: string | undefined;
   /** Error code GitHub adds when the user declines. */
   readonly error: string | undefined;
+  /** Session this browser already has; a successful sign-in replaces it. */
+  readonly previousToken: string | undefined;
 }
 
 export class LoginFailedError extends Error {
@@ -41,6 +44,7 @@ export class AuthService {
     private readonly attempts: LoginAttemptStore,
     private readonly sessions: SessionStore,
     private readonly users: UsersService,
+    private readonly accessSync: UserAccessSyncService,
     private readonly jwt: JwtService,
   ) {}
 
@@ -50,7 +54,8 @@ export class AuthService {
   }
 
   /** Finishes the sign-in and returns the session token. */
-  async finishLogin({ code, state, cookieState, error }: CallbackParams): Promise<string> {
+  async finishLogin(params: CallbackParams): Promise<string> {
+    const { code, state, cookieState, error, previousToken } = params;
     if (!state || !cookieState || !safeEqual(state, cookieState)) {
       throw new LoginFailedError('invalid_state');
     }
@@ -66,7 +71,13 @@ export class AuthService {
     // The GitHub token exists only in this scope: it is not stored, logged or returned.
     const accessToken = await this.github.exchangeCode({ code, codeVerifier });
     const user = await this.users.upsertFromGitHub(await this.github.fetchUser(accessToken));
+    // Before the session: without a fresh copy of the access there is no sign-in.
+    await this.accessSync.syncUser(user, accessToken);
     const sid = await this.sessions.create(user.id);
+    const previous = previousToken ? await this.authenticate(previousToken) : null;
+    if (previous) {
+      await this.logout(previous);
+    }
     return this.jwt.signAsync({ sid }, { subject: user.id });
   }
 
