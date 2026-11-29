@@ -18,6 +18,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: leakguard
+          # Throwaway database of the job, not a real credential.
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: leakguard_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U leakguard -d leakguard_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
     steps:
       - uses: actions/checkout@v5
 
@@ -44,6 +60,11 @@ jobs:
 
       - name: Test
         run: npm test
+
+      - name: Integration tests
+        run: npm run test:integration -w @leakguard/server
+        env:
+          TEST_DATABASE_URL: postgresql://leakguard:ci-only@localhost:5432/leakguard_test
 
       - name: Build
         run: npm run build

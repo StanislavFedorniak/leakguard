@@ -1,4 +1,4 @@
-import type { Severity } from '@leakguard/shared';
+import type { CredentialClass, Severity } from '@leakguard/shared';
 import type { SecretValue } from './secret-value.js';
 
 /** A single file (or any text blob) to scan. */
@@ -21,11 +21,7 @@ export type RuleCategory =
 
 export type RuleSource = 'builtin' | 'custom';
 
-/**
- * What a leaked credential opens: `broad` (whole service or account), `limited`
- * (one API, one channel, one session) or `test-mode` (no production data).
- */
-export type CredentialClass = 'broad' | 'limited' | 'test-mode';
+export type { CredentialClass } from '@leakguard/shared';
 
 /** Where the credential was found: a secrets/config file, other code, or tests and docs. */
 export type LocationClass = 'secrets' | 'code' | 'test';

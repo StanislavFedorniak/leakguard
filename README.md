@@ -89,8 +89,23 @@ The schema is changed only through migrations (`synchronize` is always off).
 
 ```bash
 npm run migration:generate -w @leakguard/server -- src/database/migrations/<Name>
+npm run build # the commands below run the compiled migrations
 npm run migration:run -w @leakguard/server
 npm run migration:revert -w @leakguard/server
+```
+
+Add a generated migration to `server/src/database/migrations/index.ts`. The schema, its ER diagram
+and the design decisions are described in [docs/database.md](docs/database.md).
+
+### Integration tests
+
+They need a real PostgreSQL and **drop all data** in the database `TEST_DATABASE_URL` points to
+(its name must end with `_test`). To create it in the local container:
+
+```bash
+docker compose exec postgres sh -c 'createdb -U "$POSTGRES_USER" leakguard_test'
+npm run build:packages
+npm run test:integration -w @leakguard/server
 ```
 
 ## Environment variables

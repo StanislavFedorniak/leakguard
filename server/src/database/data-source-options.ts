@@ -1,18 +1,22 @@
 import type { DataSourceOptions } from 'typeorm';
-
-// TypeORM expects glob patterns with forward slashes, also on Windows.
-const here = import.meta.dirname.replaceAll('\\', '/');
+import { ENTITIES } from './entities.js';
+import { MIGRATIONS } from './migrations/index.js';
+import { SnakeNamingStrategy } from './snake-naming.strategy.js';
 
 /**
- * Single source of TypeORM settings, used both by the Nest app and by the TypeORM CLI.
+ * Single source of TypeORM settings, used by the Nest app, the TypeORM CLI and the tests.
  * The schema is changed only through migrations: `synchronize` stays off everywhere.
  */
 export function buildDataSourceOptions(databaseUrl: string): DataSourceOptions {
   return {
     type: 'postgres',
     url: databaseUrl,
-    entities: [`${here}/../**/*.entity.js`],
-    migrations: [`${here}/migrations/*.js`],
+    entities: ENTITIES,
+    migrations: MIGRATIONS,
+    namingStrategy: new SnakeNamingStrategy(),
+    // Selects gen_random_uuid(), which is built into PostgreSQL: no extension is needed.
+    uuidExtension: 'pgcrypto',
+    installExtensions: false,
     synchronize: false,
     migrationsRun: false,
   };
