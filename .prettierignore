@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-worker/
+dist-calibration/
 coverage/
 package-lock.json
 CLAUDE.md

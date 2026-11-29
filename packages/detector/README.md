@@ -45,17 +45,19 @@ and `H_min = floorRatio · H_max`.
 
 ### Default weights
 
-| Signal         | Weight |
-| -------------- | ------ |
-| ruleConfidence | 0.70   |
-| entropy        | 0.25   |
-| sensitivePath  | 0.15   |
-| keyword        | 0.15   |
-| testPath       | −0.35  |
-| placeholder    | −0.80  |
+Calibrated on the labeled corpus (see [Calibration](#calibration)); the expert starting
+values are kept in `calibration/prior.ts` for comparison.
 
-Thresholds: medium ≥ 0.45, high ≥ 0.65, critical ≥ 0.85; `minScore` = 0.3.
-These are starting values that are calibrated on a labeled corpus.
+| Signal         | Weight | Expert prior |
+| -------------- | ------ | ------------ |
+| ruleConfidence | 0.50   | 0.70         |
+| entropy        | 0.50   | 0.25         |
+| sensitivePath  | 0.10   | 0.15         |
+| keyword        | 0.05   | 0.15         |
+| testPath       | 0.00   | −0.35        |
+| placeholder    | −0.40  | −0.80        |
+
+Thresholds: medium ≥ 0.55, high ≥ 0.65, critical ≥ 0.90; `minScore` = 0.5.
 
 ## Built-in rules
 
@@ -116,12 +118,41 @@ matching rule wins, and nothing inside an ignored directory can be re-included.
   `.gitignore` does not cover, with suggested lines. `.env` is always expected. Nested
   `.gitignore` files are not considered.
 
+## Calibration
+
+```sh
+npm run calibrate -w @leakguard/detector
+```
+
+Searches the weights, `minScore` and severity thresholds on the labeled corpus in
+`test/corpus/` (99 files, 98 synthetic secrets; see its README for the labeling rubric)
+and writes [`docs/detector-calibration.md`](../../docs/detector-calibration.md).
+The command exits with code 1 when the values in `src/scoring.ts` differ from the
+calibrated ones.
+
+- **Model.** A location is reported iff `max score(w) ≥ θ`; severity comes from
+  thresholds on the same score. Candidates are collected once per rule (with all other
+  rules disabled), so the search reproduces overlap resolution exactly and only has to
+  recompute `Σ wᵢ·sᵢ` per grid point.
+- **Objective (lexicographic).** max F₂ → min FP → min severity MAE (with thresholds
+  searched for each candidate) → max severity accuracy → min distance to the expert
+  prior. F₂ weighs recall four times as much as precision.
+- **Validation.** 5-fold cross-validation by files estimates generalization; the line-level
+  comparison with gitleaks uses `--materialize DIR` and `--gitleaks report.json`.
+
+The calibration tooling uses Node APIs and has its own `tsconfig.calibration.json`;
+the engine in `src/` stays platform-neutral.
+
 ## Tests
 
 ```sh
 npm test -w @leakguard/detector
 npm run test:cov -w @leakguard/detector   # coverage thresholds: 90 %
 ```
+
+`calibration/calibration.test.ts` is the regression test on the corpus: F₂ and recall
+of the default configuration must stay ≥ 0.85, every miss must be a known gap that no
+rule matches, and the search model must predict exactly what the real detector reports.
 
 Tests use only synthetic secrets generated at runtime from a seeded PRNG
 (`test/helpers/fake-secrets.ts`), so no token-shaped literal exists in the repository.

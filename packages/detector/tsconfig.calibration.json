@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.json",
+  // The calibration tooling reads the corpus from disk, so unlike the engine it
+  // needs Node.js typings. It compiles the engine sources together with it.
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "dist-calibration",
+    "declaration": false,
+    "declarationMap": false,
+    "types": ["node"]
+  },
+  "include": ["src", "calibration", "test/helpers"],
+  "exclude": ["src/**/*.test.ts"]
+}

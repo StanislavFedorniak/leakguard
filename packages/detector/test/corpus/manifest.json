@@ -1,0 +1,500 @@
+{
+  "$comment": "Labeled corpus for detector calibration. See README.md for the placeholder syntax and the severity rubric.",
+  "files": [
+    {
+      "template": "backend-env.tpl",
+      "path": ".env",
+      "description": "Production .env committed by mistake: the main positive case."
+    },
+    {
+      "template": "env-example.tpl",
+      "path": ".env.example",
+      "description": "Template with placeholders only: every match is a false positive."
+    },
+    {
+      "template": "env-production.tpl",
+      "path": "deploy/.env.production",
+      "description": "Second environment file with a Mongo URI, a Redis URL and a generic API key."
+    },
+    {
+      "template": "appsettings-production.tpl",
+      "path": "src/Api/appsettings.Production.json",
+      "description": "ASP.NET Core production settings."
+    },
+    {
+      "template": "appsettings-development.tpl",
+      "path": "src/Api/appsettings.Development.json",
+      "description": "Development settings with placeholders and integrated security."
+    },
+    {
+      "template": "docker-compose.tpl",
+      "path": "docker-compose.yml",
+      "description": "Compose file: one literal password, the rest are variable references."
+    },
+    {
+      "template": "config-default.tpl",
+      "path": "config/default.json",
+      "description": "node-config defaults with a database password and a webhook secret."
+    },
+    {
+      "template": "config-production-yaml.tpl",
+      "path": "config/production.yaml",
+      "description": "YAML config: SMTP password, Stripe test key, Maps key and harmless TTLs."
+    },
+    {
+      "template": "k8s-secret.tpl",
+      "path": "deploy/k8s/secret.yaml",
+      "description": "Kubernetes Secret manifest with stringData."
+    },
+    {
+      "template": "k8s-deployment.tpl",
+      "path": "deploy/k8s/deployment.yaml",
+      "description": "Deployment that references secrets by name: only hard negatives."
+    },
+    {
+      "template": "terraform-tfvars.tpl",
+      "path": "infra/terraform.tfvars",
+      "description": "Terraform variables with cloud credentials."
+    },
+    {
+      "template": "terraform-main.tpl",
+      "path": "infra/main.tf",
+      "description": "Terraform resources that only reference variables."
+    },
+    {
+      "template": "src-config-ts.tpl",
+      "path": "src/config.ts",
+      "description": "Typed config that reads env variables, with one hard-coded fallback key."
+    },
+    {
+      "template": "src-payment-ts.tpl",
+      "path": "src/services/payment.ts",
+      "description": "Live Stripe key hard-coded in source."
+    },
+    {
+      "template": "scripts-sync-issues-py.tpl",
+      "path": "scripts/sync_issues.py",
+      "description": "Python script with a hard-coded GitHub token."
+    },
+    {
+      "template": "app-db-py.tpl",
+      "path": "app/db.py",
+      "description": "SQLAlchemy engine with a literal connection string."
+    },
+    {
+      "template": "program-cs.tpl",
+      "path": "src/Api/Program.cs",
+      "description": "C# startup code with a hard-coded Azure SQL connection string."
+    },
+    {
+      "template": "workflow-deploy.tpl",
+      "path": ".github/workflows/deploy.yml",
+      "description": "CI workflow: secrets via ${{ secrets.* }} plus one literal webhook."
+    },
+    {
+      "template": "scripts-deploy-sh.tpl",
+      "path": "scripts/deploy.sh",
+      "description": "Shell script exporting AWS keys and calling an API with a bearer token."
+    },
+    {
+      "template": "id-rsa.tpl",
+      "path": "deploy/keys/id_rsa",
+      "description": "Private SSH key committed to the repository."
+    },
+    {
+      "template": "server-key.tpl",
+      "path": "certs/server.key",
+      "description": "TLS private key next to its public certificate."
+    },
+    {
+      "template": "jwt-public-pem.tpl",
+      "path": "config/jwt-public.pem",
+      "description": "Public key: high entropy, but not a secret."
+    },
+    {
+      "template": "rsa-key-in-source.tpl",
+      "path": "src/auth/keys.ts",
+      "description": "RSA private key embedded in a TypeScript module."
+    },
+    {
+      "template": "i18n-en.tpl",
+      "path": "client/src/i18n/en.json",
+      "description": "UI strings that mention passwords and tokens."
+    },
+    {
+      "template": "password-policy.tpl",
+      "path": "server/src/auth/password.policy.ts",
+      "description": "Password policy constants: keyword-rich but no secrets."
+    },
+    {
+      "template": "fixture-users.tpl",
+      "path": "test/fixtures/users.json",
+      "description": "Test fixture: a dummy password and a real-format token."
+    },
+    {
+      "template": "auth-e2e.tpl",
+      "path": "server/test/auth.e2e-spec.ts",
+      "description": "End-to-end test with a JWT and a dummy password."
+    },
+    {
+      "template": "stripe-mock.tpl",
+      "path": "client/src/__mocks__/stripe.ts",
+      "description": "Mock module with a Stripe test key."
+    },
+    {
+      "template": "readme.tpl",
+      "path": "README.md",
+      "description": "Documentation with example keys and one real-format token pasted into an example."
+    },
+    {
+      "template": "docs-setup.tpl",
+      "path": "docs/setup.md",
+      "description": "Setup guide with an example JWT."
+    },
+    {
+      "template": "package-lock.tpl",
+      "path": "package-lock.json",
+      "description": "Lock file: integrity hashes only (skipped by default)."
+    },
+    {
+      "template": "styles-css.tpl",
+      "path": "client/src/styles.css",
+      "description": "Stylesheet with an inline base64 image."
+    },
+    {
+      "template": "npmrc.tpl",
+      "path": ".npmrc",
+      "description": "npm config with a registry auth token."
+    },
+    {
+      "template": "django-settings.tpl",
+      "path": "app/settings.py",
+      "description": "Django settings with a literal SECRET_KEY."
+    },
+    {
+      "template": "application-properties.tpl",
+      "path": "src/main/resources/application.properties",
+      "description": "Spring Boot properties with a datasource password."
+    },
+    {
+      "template": "slack-bot.tpl",
+      "path": "bot/index.js",
+      "description": "Slack bot with a hard-coded bot token."
+    },
+    {
+      "template": "google-services.tpl",
+      "path": "android/app/google-services.json",
+      "description": "Firebase client config with an API key."
+    },
+    {
+      "template": "hash-utils.tpl",
+      "path": "src/utils/hash.ts",
+      "description": "Known hashes and commit ids: random-looking, not secret."
+    },
+    {
+      "template": "env-test.tpl",
+      "path": ".env.test",
+      "description": "Test environment with obviously dummy values."
+    },
+    {
+      "template": "seed-sql.tpl",
+      "path": "server/db/seed.sql",
+      "description": "SQL seed that sets a role password."
+    },
+    {
+      "template": "client-env-local.tpl",
+      "path": "client/.env.local",
+      "description": "Vite local env with a Maps key."
+    },
+    {
+      "template": "go-main.tpl",
+      "path": "cmd/server/main.go",
+      "description": "Go service with a hard-coded OAuth token and DSN."
+    },
+    {
+      "template": "go-config-test.tpl",
+      "path": "internal/config/config_test.go",
+      "description": "Go test with an AWS key id and a dummy password."
+    },
+    {
+      "template": "helm-values.tpl",
+      "path": "deploy/helm/values.yaml",
+      "description": "Helm values with an inline database password."
+    },
+    {
+      "template": "helm-secret-template.tpl",
+      "path": "deploy/helm/templates/secret.yaml",
+      "description": "Helm template that renders values: only template expressions."
+    },
+    {
+      "template": "ansible-vault.tpl",
+      "path": "ansible/group_vars/all/vault.yml",
+      "description": "Ansible vault file committed unencrypted."
+    },
+    {
+      "template": "ansible-vars.tpl",
+      "path": "ansible/group_vars/all/vars.yml",
+      "description": "Ansible vars that reference vault variables."
+    },
+    {
+      "template": "aws-credentials.tpl",
+      "path": ".aws/credentials",
+      "description": "AWS CLI credentials file."
+    },
+    {
+      "template": "docker-config.tpl",
+      "path": ".docker/config.json",
+      "description": "Docker client config with a base64 registry auth."
+    },
+    {
+      "template": "pgpass.tpl",
+      "path": ".pgpass",
+      "description": "PostgreSQL password file."
+    },
+    {
+      "template": "serverless.tpl",
+      "path": "serverless.yml",
+      "description": "Serverless config: SSM references and one literal Slack token."
+    },
+    {
+      "template": "k8s-configmap.tpl",
+      "path": "deploy/k8s/configmap.yaml",
+      "description": "ConfigMap with non-secret settings that mention tokens."
+    },
+    {
+      "template": "prometheus.tpl",
+      "path": "monitoring/prometheus.yml",
+      "description": "Prometheus scrape config with a basic-auth password."
+    },
+    {
+      "template": "sops-secrets.tpl",
+      "path": "secrets/prod.enc.yaml",
+      "description": "sops-encrypted secrets: ciphertext, not plaintext secrets."
+    },
+    {
+      "template": "terraform-outputs.tpl",
+      "path": "infra/outputs.tf",
+      "description": "Terraform outputs marked sensitive."
+    },
+    {
+      "template": "java-mail-config.tpl",
+      "path": "src/main/java/com/shop/MailConfig.java",
+      "description": "Java class with a hard-coded SMTP password."
+    },
+    {
+      "template": "spring-prod-yml.tpl",
+      "path": "src/main/resources/application-prod.yml",
+      "description": "Spring profile config with a datasource password and JWT secret."
+    },
+    {
+      "template": "spring-test-yml.tpl",
+      "path": "src/test/resources/application-test.yml",
+      "description": "Spring test profile with a random-looking password."
+    },
+    {
+      "template": "laravel-database.tpl",
+      "path": "config/database.php",
+      "description": "Laravel config with a default password passed to env()."
+    },
+    {
+      "template": "wp-config.tpl",
+      "path": "public/wp-config.php",
+      "description": "WordPress config with database password and auth salt."
+    },
+    {
+      "template": "rails-master-key.tpl",
+      "path": "config/master.key",
+      "description": "Rails master key: a bare hex value without a variable name."
+    },
+    {
+      "template": "rails-stripe.tpl",
+      "path": "config/initializers/stripe.rb",
+      "description": "Rails initializer with a live Stripe key."
+    },
+    {
+      "template": "rspec-vcr.tpl",
+      "path": "spec/support/vcr.rb",
+      "description": "VCR config that filters secrets: only references."
+    },
+    {
+      "template": "notebook.tpl",
+      "path": "notebooks/analysis.ipynb",
+      "description": "Jupyter notebook with an API key in a code cell."
+    },
+    {
+      "template": "pytest-api.tpl",
+      "path": "tests/test_api.py",
+      "description": "pytest module with an API key header and a passphrase."
+    },
+    {
+      "template": "django-production.tpl",
+      "path": "app/settings/production.py",
+      "description": "Django production settings with AWS keys."
+    },
+    {
+      "template": "requirements.tpl",
+      "path": "requirements.txt",
+      "description": "Pinned requirements with hashes."
+    },
+    {
+      "template": "firebase-ts.tpl",
+      "path": "client/src/firebase.ts",
+      "description": "Firebase web config: API key plus public identifiers."
+    },
+    {
+      "template": "github-app-ts.tpl",
+      "path": "server/src/github/app.ts",
+      "description": "Octokit app with an inline webhook secret."
+    },
+    {
+      "template": "http-client-ts.tpl",
+      "path": "client/src/api/http.ts",
+      "description": "HTTP client with a hard-coded API key."
+    },
+    {
+      "template": "jwt-strategy-ts.tpl",
+      "path": "server/src/auth/jwt.strategy.ts",
+      "description": "NestJS JWT strategy reading the secret from config."
+    },
+    {
+      "template": "next-config.tpl",
+      "path": "next.config.js",
+      "description": "Next.js config with a publishable key only."
+    },
+    {
+      "template": "login-test-tsx.tpl",
+      "path": "client/src/__tests__/login.test.tsx",
+      "description": "React test with a typed password and a fake JWT."
+    },
+    {
+      "template": "webhook-fixture.tpl",
+      "path": "server/test/fixtures/github-push.json",
+      "description": "GitHub push webhook payload: SHAs and ids only."
+    },
+    {
+      "template": "devcontainer.tpl",
+      "path": ".devcontainer/devcontainer.json",
+      "description": "Dev container with the default local database password."
+    },
+    {
+      "template": "data-source-ts.tpl",
+      "path": "server/src/database/data-source.ts",
+      "description": "TypeORM data source reading credentials from env."
+    },
+    {
+      "template": "public-config-js.tpl",
+      "path": "client/public/config.js",
+      "description": "Runtime client config with a Maps key."
+    },
+    {
+      "template": "crypto-constants.tpl",
+      "path": "src/crypto/constants.ts",
+      "description": "Public VAPID key and crypto constants."
+    },
+    {
+      "template": "webhook-spec-ts.tpl",
+      "path": "server/src/webhooks/webhook.controller.spec.ts",
+      "description": "Unit test with a test webhook secret and a signature."
+    },
+    {
+      "template": "ios-plist.tpl",
+      "path": "mobile/ios/GoogleService-Info.plist",
+      "description": "iOS Firebase plist with an API key."
+    },
+    {
+      "template": "gitlab-ci.tpl",
+      "path": ".gitlab-ci.yml",
+      "description": "GitLab CI with a literal Sonar token."
+    },
+    {
+      "template": "jenkinsfile.tpl",
+      "path": "Jenkinsfile",
+      "description": "Jenkins pipeline that uses credential ids."
+    },
+    {
+      "template": "makefile.tpl",
+      "path": "Makefile",
+      "description": "Makefile that logs in to a registry with a literal password."
+    },
+    {
+      "template": "backup-ps1.tpl",
+      "path": "scripts/backup.ps1",
+      "description": "PowerShell backup script with a database password."
+    },
+    {
+      "template": "worker-appsettings.tpl",
+      "path": "src/Worker/appsettings.json",
+      "description": "Worker settings: Service Bus key and a public instrumentation key."
+    },
+    {
+      "template": "tests-appsettings.tpl",
+      "path": "tests/Api.Tests/appsettings.Testing.json",
+      "description": "Test settings with a connection string password."
+    },
+    {
+      "template": "launch-settings.tpl",
+      "path": "src/Api/Properties/launchSettings.json",
+      "description": "Launch profiles: no secrets."
+    },
+    {
+      "template": "docs-api.tpl",
+      "path": "docs/api.md",
+      "description": "API docs with a placeholder and a pasted real-format key."
+    },
+    {
+      "template": "changelog.tpl",
+      "path": "CHANGELOG.md",
+      "description": "Changelog that mentions tokens and commit SHAs."
+    },
+    {
+      "template": "config-example-json.tpl",
+      "path": "examples/config.example.json",
+      "description": "Example config with placeholder values."
+    },
+    {
+      "template": "env-staging.tpl",
+      "path": ".env.staging",
+      "description": "Staging env with an OAuth client secret and an LLM API key."
+    },
+    {
+      "template": "legacy-ini.tpl",
+      "path": "config/legacy.ini",
+      "description": "INI config with SMTP password and API token."
+    },
+    {
+      "template": "s3-upload-ts.tpl",
+      "path": "src/storage/upload.ts",
+      "description": "S3 client with a bare access key id in an array."
+    },
+    {
+      "template": "checkout-ts.tpl",
+      "path": "client/src/checkout.ts",
+      "description": "Checkout code passing a Stripe test key positionally."
+    },
+    {
+      "template": "notify-ts.tpl",
+      "path": "server/src/notifications/slack.ts",
+      "description": "Slack notification posted to a hard-coded webhook URL."
+    },
+    {
+      "template": "index-html.tpl",
+      "path": "client/index.html",
+      "description": "HTML page loading Google Maps with a key in the URL."
+    },
+    {
+      "template": "gh-release-sh.tpl",
+      "path": "tools/release.sh",
+      "description": "Release script calling the GitHub API with a literal token."
+    },
+    {
+      "template": "aws-ids-py.tpl",
+      "path": "tools/rotate_keys.py",
+      "description": "Key rotation script listing old key ids."
+    },
+    {
+      "template": "jwt-curl-sh.tpl",
+      "path": "scripts/smoke.sh",
+      "description": "Smoke test script with a JWT in a header."
+    }
+  ]
+}

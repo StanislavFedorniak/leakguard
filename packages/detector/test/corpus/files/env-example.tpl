@@ -1,0 +1,10 @@
+NODE_ENV=development
+PORT=3000
+DATABASE_URL=postgres://user:password@localhost:5432/app
+GITHUB_TOKEN=<your-github-token>
+AWS_ACCESS_KEY_ID=<<value:aws-example-key>>
+AWS_SECRET_ACCESS_KEY=<<value:aws-secret-placeholder>>
+STRIPE_SECRET_KEY=<<value:stripe-live-placeholder>>
+SLACK_WEBHOOK_URL=
+JWT_SECRET=changeme
+API_KEY=your-api-key-here
