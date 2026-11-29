@@ -1,0 +1,39 @@
+{
+  "$comment": "Measurements of earlier engine versions. They cannot be reproduced after the rules change, so they are frozen here and shown in the iteration table of the report.",
+  "iterations": [
+    {
+      "name": "Expert prior (rules of #3)",
+      "development": {
+        "tp": 81,
+        "fp": 19,
+        "fn": 17,
+        "severityAccuracy": 0.4074,
+        "severityMae": 0.7407
+      },
+      "holdout": {
+        "tp": 24,
+        "fp": 9,
+        "fn": 14,
+        "severityAccuracy": 0.375,
+        "severityMae": 0.75
+      }
+    },
+    {
+      "name": "Calibrated weights (#5)",
+      "development": {
+        "tp": 86,
+        "fp": 17,
+        "fn": 12,
+        "severityAccuracy": 0.4651,
+        "severityMae": 0.6512
+      },
+      "holdout": {
+        "tp": 25,
+        "fp": 10,
+        "fn": 13,
+        "severityAccuracy": 0.4,
+        "severityMae": 0.76
+      }
+    }
+  ]
+}

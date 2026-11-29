@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BUILTIN_RULES } from '../src/rules/builtin.js';
-import { CORPUS_DIR, loadCorpus, materialize } from './corpus.js';
+import { CORPUS_DIR, HOLDOUT_DIR, loadCorpus, materialize } from './corpus.js';
 import {
   collectCandidates,
   computeMetrics,
@@ -14,6 +14,7 @@ import { EXPERT_PRIOR } from './prior.js';
 import { calibrate, range, searchThresholds, type SearchSpace } from './search.js';
 
 const corpus = loadCorpus();
+const holdout = loadCorpus(HOLDOUT_DIR);
 const prior = EXPERT_PRIOR;
 const around = (x: number, step: number): number[] => [x - step, x, x + step];
 
@@ -49,9 +50,17 @@ describe('materialize', () => {
 });
 
 describe('corpus', () => {
-  it('lists every template in the manifest exactly once', () => {
-    const files = readdirSync(join(CORPUS_DIR, 'files')).toSorted();
-    expect(corpus.map((file) => file.template).toSorted()).toEqual(files);
+  it.each([
+    ['development', CORPUS_DIR, corpus],
+    ['holdout', HOLDOUT_DIR, holdout],
+  ] as const)('%s: lists every template in the manifest exactly once', (_, dir, loaded) => {
+    const files = readdirSync(join(dir, 'files')).toSorted();
+    expect(loaded.map((file) => file.template).toSorted()).toEqual(files);
+  });
+
+  it('shares no file content between the holdout and the development corpus', () => {
+    const contents = new Set(corpus.map((file) => file.content));
+    expect(holdout.filter((file) => contents.has(file.content))).toEqual([]);
   });
 
   it('has a meaningful size and both classes', () => {
@@ -61,15 +70,15 @@ describe('corpus', () => {
     expect(corpus.filter((file) => file.positives.length === 0).length).toBeGreaterThanOrEqual(20);
   });
 
-  it('contains no literal token in the templates', () => {
+  it.each([CORPUS_DIR, HOLDOUT_DIR])('contains no literal token in the templates', (dir) => {
     // Token-shaped values, even all-x placeholders, must be generated (see GENERATORS):
     // a literal one is blocked by GitHub push protection.
     // Connection strings with placeholder passwords (`user:password@`) are fine.
     const tokenRules = BUILTIN_RULES.filter(
       (rule) => rule.category !== 'generic' && rule.category !== 'connection-string',
     );
-    for (const name of readdirSync(join(CORPUS_DIR, 'files'))) {
-      const text = readFileSync(join(CORPUS_DIR, 'files', name), 'utf8');
+    for (const name of readdirSync(join(dir, 'files'))) {
+      const text = readFileSync(join(dir, 'files', name), 'utf8');
       for (const rule of tokenRules) {
         expect(rule.pattern.test(text), `${name}: literal match of ${rule.id}`).toBe(false);
       }

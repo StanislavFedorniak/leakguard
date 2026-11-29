@@ -4,6 +4,7 @@
  *   npm run calibrate -w @leakguard/detector                       grid search + report
  *   npm run calibrate -w @leakguard/detector -- --gitleaks r.json  ... + gitleaks comparison
  *   npm run calibrate -w @leakguard/detector -- --materialize DIR  write the corpus to DIR
+ *   npm run calibrate -w @leakguard/detector -- --materialize-holdout DIR
  *
  * The report goes to docs/detector-calibration.md. The chosen values are then
  * copied into src/scoring.ts by hand, so every change of the defaults is reviewed.
@@ -19,7 +20,7 @@ import {
   SIGNAL_NAMES,
 } from '../src/scoring.js';
 import type { DetectorOptions } from '../src/types.js';
-import { type CorpusFile, loadCorpus, PACKAGE_ROOT, SEVERITIES } from './corpus.js';
+import { type CorpusFile, HOLDOUT_DIR, loadCorpus, PACKAGE_ROOT, SEVERITIES } from './corpus.js';
 import {
   collectCandidates,
   detectorLineFindings,
@@ -89,6 +90,7 @@ async function main(): Promise<void> {
   const { values } = parseArgs({
     options: {
       materialize: { type: 'string' },
+      'materialize-holdout': { type: 'string' },
       gitleaks: { type: 'string' },
       'gitleaks-root': { type: 'string', default: '/scan' },
       'gitleaks-version': { type: 'string', default: 'unknown version' },
@@ -100,6 +102,10 @@ async function main(): Promise<void> {
   const corpus = loadCorpus();
   if (values.materialize) {
     materializeTo(corpus, values.materialize);
+    return;
+  }
+  if (values['materialize-holdout']) {
+    materializeTo(loadCorpus(HOLDOUT_DIR), values['materialize-holdout']);
     return;
   }
 
