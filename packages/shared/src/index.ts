@@ -1,3 +1,4 @@
+export * from './auth.js';
 export * from './credential.js';
 export * from './finding.js';
 export * from './health.js';

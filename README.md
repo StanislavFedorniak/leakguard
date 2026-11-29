@@ -99,14 +99,24 @@ and the design decisions are described in [docs/database.md](docs/database.md).
 
 ### Integration tests
 
-They need a real PostgreSQL and **drop all data** in the database `TEST_DATABASE_URL` points to
-(its name must end with `_test`). To create it in the local container:
+They need a real PostgreSQL and Redis (`TEST_REDIS_URL`) and **drop all data** in the database
+`TEST_DATABASE_URL` points to (its name must end with `_test`). To create it in the local container:
 
 ```bash
 docker compose exec postgres sh -c 'createdb -U "$POSTGRES_USER" leakguard_test'
 npm run build:packages
 npm run test:integration -w @leakguard/server
 ```
+
+## Sign-in
+
+Register a GitHub App and fill in its credentials before starting the API:
+[docs/github-app.md](docs/github-app.md). How sign-in and sessions work, and the threats they
+address: [docs/auth.md](docs/auth.md).
+
+> On Windows use Node.js 24.22.3 or a later 24.x. Version 24.15.0 crashes at random (exit code
+> 0xC0000409) even in a plain `node:http` server; 24.22.3 does not. The versions in between were not
+> tested.
 
 ## Environment variables
 

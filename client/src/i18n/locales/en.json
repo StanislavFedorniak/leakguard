@@ -28,5 +28,28 @@
   "notFound": {
     "title": "Page not found",
     "back": "Back to home"
+  },
+  "auth": {
+    "signIn": "Sign in",
+    "signInWithGitHub": "Sign in with GitHub",
+    "signOut": "Sign out",
+    "signOutFailed": "Could not sign out",
+    "checking": "Checking your session…",
+    "unavailable": "Could not check your session. Try again later."
+  },
+  "login": {
+    "title": "Sign in",
+    "permissions": "LeakGuard reads only the repositories you choose and never changes them.",
+    "error": {
+      "access_denied": "You declined the sign-in on GitHub.",
+      "invalid_state": "The sign-in link has expired or was opened in another browser. Try again.",
+      "github_error": "GitHub did not confirm the sign-in. Try again.",
+      "unavailable": "Sign-in is temporarily unavailable. Try again later."
+    }
+  },
+  "repositories": {
+    "title": "Repositories",
+    "open": "Go to repositories",
+    "comingSoon": "Your repositories will appear here soon."
   }
 }

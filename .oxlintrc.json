@@ -50,7 +50,13 @@
       }
     },
     {
-      "files": ["**/*.spec.ts", "**/*.test.ts", "**/*.test.tsx", "**/*.e2e-spec.ts"],
+      "files": [
+        "**/*.spec.ts",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "**/*.e2e-spec.ts",
+        "**/*.int-spec.ts"
+      ],
       "env": {
         "vitest": true
       },
