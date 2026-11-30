@@ -43,6 +43,7 @@ let worker: TestWorker;
 let db: DataSource;
 let deliveryQueue: Queue;
 let syncQueue: Queue;
+let scanQueue: Queue;
 let maintenanceQueue: Queue;
 
 beforeAll(async () => {
@@ -54,6 +55,7 @@ beforeAll(async () => {
   const queue = (name: string) => test.app.get<Queue>(getQueueToken(name), { strict: false });
   deliveryQueue = queue(QueueName.WebhookDelivery);
   syncQueue = queue(QueueName.InstallationSync);
+  scanQueue = queue(QueueName.ScanInitial);
   maintenanceQueue = queue(QueueName.Maintenance);
   // A previous run may have left jobs and schedulers behind.
   const redis = test.app.get<Redis>(REQUEST_REDIS, { strict: false });
@@ -128,7 +130,7 @@ async function statuses(): Promise<string[]> {
 /** Waits until the worker has nothing left to do. */
 async function settled(): Promise<void> {
   await vi.waitFor(async () => {
-    for (const queue of [deliveryQueue, syncQueue]) {
+    for (const queue of [deliveryQueue, syncQueue, scanQueue]) {
       const counts = await queue.getJobCounts('waiting', 'active', 'delayed', 'prioritized');
       expect(Object.values(counts).every((jobs) => jobs === 0)).toBe(true);
     }
@@ -659,8 +661,9 @@ describe('maintenance', () => {
       'purge',
       'reconcile-installations',
       'requeue-deliveries',
+      'requeue-scans',
     ]);
-    expect(await maintenanceQueue.getDelayedCount()).toBeLessThanOrEqual(3);
+    expect(await maintenanceQueue.getDelayedCount()).toBeLessThanOrEqual(4);
   });
 
   it('runs every scheduled task and ignores unknown ones', async () => {

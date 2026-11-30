@@ -46,8 +46,11 @@ export interface GroupOptions {
   readonly suppressedFingerprints?: ReadonlySet<string>;
 }
 
+/** What is kept of the strongest detection. The raw secret is deliberately left out. */
+type Best = Pick<Detection, 'ruleId' | 'category' | 'severity' | 'score' | 'maskedPreview'>;
+
 interface Group {
-  best: Detection;
+  best: Best;
   readonly occurrences: Map<string, FindingOccurrence>;
 }
 
@@ -59,7 +62,7 @@ export function severityRank(severity: Severity): number {
  * The worst location decides: a key in `.env` stays critical even if its copy in a
  * test got a higher score.
  */
-function isStronger(a: Detection, b: Detection): boolean {
+function isStronger(a: Best, b: Best): boolean {
   const bySeverity = severityRank(a.severity) - severityRank(b.severity);
   return bySeverity > 0 || (bySeverity === 0 && a.score > b.score);
 }
@@ -69,27 +72,34 @@ function occurrenceKey(item: LocatedDetection): string {
   return `${item.commitSha ?? ''}\u0000${item.path}\u0000${detection.line}:${detection.column}`;
 }
 
+/** Collects detections one by one, so that raw secrets need not outlive the file they are in. */
+export interface FindingAggregator {
+  add(item: LocatedDetection): void;
+  /** Candidates ordered by severity, then score, both descending. */
+  result(): FindingCandidate[];
+}
+
 /**
  * Deduplicates detections: all occurrences of the same secret (same fingerprint)
- * across files and commits become one candidate. Runs in O(n) with a hash map.
+ * across files and commits become one candidate. Adding is O(1) with a hash map.
  * The same location reported twice (e.g. a re-scan of a commit) is kept once.
- * Candidates are ordered by severity, then score, both descending.
+ * The secret is fingerprinted when it is added and not kept afterwards.
  */
-export function groupDetections(
-  items: Iterable<LocatedDetection>,
-  options: GroupOptions,
-): FindingCandidate[] {
+export function createFindingAggregator(options: GroupOptions): FindingAggregator {
   const groups = new Map<string, Group>();
+  const suppressed = options.suppressedFingerprints ?? new Set<string>();
 
-  for (const item of items) {
+  function add(item: LocatedDetection): void {
     const { detection } = item;
+    const { ruleId, category, severity, score, maskedPreview } = detection;
     const fingerprint = fingerprintSecret(detection.secret, options.fingerprinter);
+    const best: Best = { ruleId, category, severity, score, maskedPreview };
     let group = groups.get(fingerprint);
     if (!group) {
-      group = { best: detection, occurrences: new Map() };
+      group = { best, occurrences: new Map() };
       groups.set(fingerprint, group);
-    } else if (isStronger(detection, group.best)) {
-      group.best = detection;
+    } else if (isStronger(best, group.best)) {
+      group.best = best;
     }
     const key = occurrenceKey(item);
     if (!group.occurrences.has(key)) {
@@ -100,28 +110,36 @@ export function groupDetections(
         column: detection.column,
         endLine: detection.endLine,
         endColumn: detection.endColumn,
-        ruleId: detection.ruleId,
-        score: detection.score,
-        severity: detection.severity,
+        ruleId,
+        score,
+        severity,
       });
     }
   }
 
-  const suppressed = options.suppressedFingerprints ?? new Set<string>();
-  const candidates: FindingCandidate[] = [];
-  for (const [fingerprint, { best, occurrences }] of groups) {
-    candidates.push({
+  function result(): FindingCandidate[] {
+    const candidates = [...groups].map(([fingerprint, { best, occurrences }]) => ({
       fingerprint,
-      ruleId: best.ruleId,
-      category: best.category,
-      severity: best.severity,
-      score: best.score,
-      maskedPreview: best.maskedPreview,
+      ...best,
       suppressed: suppressed.has(fingerprint),
       occurrences: [...occurrences.values()],
-    });
+    }));
+    return candidates.toSorted(
+      (a, b) => severityRank(b.severity) - severityRank(a.severity) || b.score - a.score,
+    );
   }
-  return candidates.toSorted(
-    (a, b) => severityRank(b.severity) - severityRank(a.severity) || b.score - a.score,
-  );
+
+  return { add, result };
+}
+
+/** Deduplicates a whole collection at once. */
+export function groupDetections(
+  items: Iterable<LocatedDetection>,
+  options: GroupOptions,
+): FindingCandidate[] {
+  const aggregator = createFindingAggregator(options);
+  for (const item of items) {
+    aggregator.add(item);
+  }
+  return aggregator.result();
 }

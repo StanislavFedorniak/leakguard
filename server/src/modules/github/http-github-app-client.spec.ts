@@ -2,6 +2,7 @@ import { createVerify, generateKeyPairSync } from 'node:crypto';
 import type { ConfigService } from '@nestjs/config';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WorkerEnvironmentVariables } from '../../config/env.validation.js';
+import { GitHubAppAuth } from './github-app-auth.js';
 import { HttpGitHubAppClient } from './http-github-app-client.js';
 
 const TOKEN = 'ghs_FAKE';
@@ -71,7 +72,7 @@ function failure(): Promise<unknown> {
 
 beforeEach(() => {
   calls = [];
-  client = new HttpGitHubAppClient(config);
+  client = new HttpGitHubAppClient(new GitHubAppAuth(config));
 });
 
 afterEach(() => {

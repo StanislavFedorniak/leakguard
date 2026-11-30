@@ -57,8 +57,9 @@ export {
 export type { Detector } from './scanner.js';
 export { createLocalFingerprinter, fingerprintSecret, normalizeSecret } from './fingerprint.js';
 export type { Fingerprinter } from './fingerprint.js';
-export { groupDetections, severityRank } from './findings.js';
+export { createFindingAggregator, groupDetections, severityRank } from './findings.js';
 export type {
+  FindingAggregator,
   FindingCandidate,
   FindingOccurrence,
   GroupOptions,
@@ -79,3 +80,5 @@ export {
   findCommittedSensitiveFiles,
 } from './config-files.js';
 export type { ConfigFileIssue, ConfigIssueKind, SensitiveFileKind } from './config-files.js';
+export { parsePatch, scanPatch } from './patch.js';
+export type { ParsedPatch, PatchScanResult } from './patch.js';

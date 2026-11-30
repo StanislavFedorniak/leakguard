@@ -6,6 +6,8 @@ import { User } from '../users/user.entity.js';
 
 @Entity()
 @Index(['repositoryId', 'createdAt'])
+// Serves the sweep that queues lost scans again.
+@Index('idx_scan_unfinished', ['createdAt'], { where: `"status" IN ('queued', 'running')` })
 // Two full scans of one repository would race for the same findings; pushes may queue up.
 @Index('uq_scan_active_full', ['repositoryId'], {
   unique: true,

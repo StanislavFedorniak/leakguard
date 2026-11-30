@@ -17,6 +17,7 @@ const validWorkerEnv = {
   ...validEnv,
   GITHUB_APP_CLIENT_ID: 'fake-client-id',
   GITHUB_APP_PRIVATE_KEY: Buffer.from(pem).toString('base64'),
+  FINGERPRINT_PEPPER: 'fake-pepper-'.repeat(3),
 };
 
 const validApiEnv = {
@@ -29,9 +30,19 @@ const validApiEnv = {
   JWT_SECRET: 'fake-jwt-secret-'.repeat(3),
 };
 
+const withEnv = (overrides: object) => () => validateWorkerEnv({ ...validWorkerEnv, ...overrides });
+
 describe('validateWorkerEnv', () => {
   it('needs no API secrets, so the worker can run without them', () => {
     expect(validateWorkerEnv(validWorkerEnv).NODE_ENV).toBe(NodeEnv.Development);
+  });
+
+  it('rejects a short pepper and impossible scan limits, and has default limits', () => {
+    expect(withEnv({ FINGERPRINT_PEPPER: 'short' })).toThrow(/FINGERPRINT_PEPPER/);
+    expect(withEnv({ FINGERPRINT_PEPPER: undefined })).toThrow(/FINGERPRINT_PEPPER/);
+    expect(withEnv({ SCAN_MAX_FILES: '0' })).toThrow(/SCAN_MAX_FILES/);
+    expect(withEnv({ SCAN_MAX_FILES: '7' })().SCAN_MAX_FILES).toBe(7);
+    expect(withEnv({})().SCAN_MAX_COMMITS).toBe(100);
   });
 
   it('rejects a missing DATABASE_URL', () => {
