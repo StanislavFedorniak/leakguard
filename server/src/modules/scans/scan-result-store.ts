@@ -1,9 +1,11 @@
-import type { FindingKind, FindingStatus } from '@leakguard/shared';
+import type { FindingKind, FindingStatus, NotificationType } from '@leakguard/shared';
 import { Injectable } from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
 import type { FoundFinding, FoundOccurrence, ScanOutcome } from './scan-outcome.js';
 import type { ScanTarget } from './scan-lifecycle.service.js';
 
+/** More new findings of a push are reported by one notification. */
+const MAX_SINGLE_NOTIFICATIONS = 10;
 /** Rows of one statement. */
 const CHUNK = 1000;
 
@@ -32,7 +34,7 @@ function storable(text: string): string {
 }
 
 /**
- * Stores the result of a full scan. All or nothing: a crash leaves no trace, and a repeated scan
+ * Stores the result of a scan. All or nothing: a crash leaves no trace, and a repeated scan
  * of the same state changes no finding.
  */
 @Injectable()
@@ -65,7 +67,7 @@ export class ScanResultStore {
           ],
         );
       }
-      const newFindings = [...ids.values()].filter(({ isNew }) => isNew).length;
+      const newFindings = [...ids.values()].filter(({ isNew }) => isNew).map(({ id }) => id);
       await manager.query(
         `UPDATE scan SET status = 'completed', finished_at = now(), head_sha = $2,
            files_total = $3, files_scanned = $4, files_skipped = $3::int - $4::int,
@@ -77,7 +79,7 @@ export class ScanResultStore {
           outcome.filesTotal,
           outcome.filesScanned,
           outcome.commits.length,
-          newFindings,
+          newFindings.length,
         ],
       );
       await this.notify(manager, target, newFindings, reopened);
@@ -296,26 +298,39 @@ export class ScanResultStore {
     return ids;
   }
 
-  /** One notification about a full scan: it may find hundreds of secrets at once. */
+  /** A push is reported by finding; a full scan at once, because it may find hundreds. */
   private async notify(
     manager: EntityManager,
-    { scanId, repositoryId }: ScanTarget,
-    newFindings: number,
+    { scanId, repositoryId, type }: ScanTarget,
+    newFindings: readonly string[],
     reopened: readonly string[],
   ): Promise<void> {
-    if (newFindings > 0) {
+    const isSingle = type === 'incremental' && newFindings.length <= MAX_SINGLE_NOTIFICATIONS;
+    if (newFindings.length > 0 && !isSingle) {
       await manager.query(
         `INSERT INTO notification (user_id, type, scan_id)
          SELECT user_id, 'scan_completed', $2 FROM repository_access WHERE repository_id = $1`,
         [repositoryId, scanId],
       );
     }
+    await this.notifyOfFindings(manager, repositoryId, 'finding_reopened', reopened);
+    if (isSingle) {
+      await this.notifyOfFindings(manager, repositoryId, 'new_finding', newFindings);
+    }
+  }
+
+  private async notifyOfFindings(
+    manager: EntityManager,
+    repositoryId: string,
+    type: NotificationType,
+    findingIds: readonly string[],
+  ): Promise<void> {
     await manager.query(
       `INSERT INTO notification (user_id, type, finding_id)
-       SELECT a.user_id, 'finding_reopened', t.id
-       FROM repository_access a CROSS JOIN unnest($2::uuid[]) AS t(id)
+       SELECT a.user_id, $2::notification_type, t.id
+       FROM repository_access a CROSS JOIN unnest($3::uuid[]) AS t(id)
        WHERE a.repository_id = $1`,
-      [repositoryId, reopened],
+      [repositoryId, type, findingIds],
     );
   }
 }

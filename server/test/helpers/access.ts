@@ -34,6 +34,7 @@ export function repo(name: string, overrides: Partial<GitHubRepository> = {}): G
     fullName: `octo-org/${name}`,
     defaultBranch: 'main',
     isPrivate: true,
+    pushedAt: null,
     ...overrides,
   };
 }

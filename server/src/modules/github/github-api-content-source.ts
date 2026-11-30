@@ -29,6 +29,8 @@ const BINARY_PROBE_BYTES = 8192;
 const GONE = [403, 404, 451];
 /** 422: the token was requested for a repository the installation does not cover. */
 const TOKEN_GONE = [...GONE, 422];
+/** The commit is unknown, or the repository is empty. */
+const MISSING_OBJECT = [404, 409, 422];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -122,22 +124,44 @@ class GitHubRepositoryReader implements RepositoryReader {
   }
 
   async readTree(treeSha: string): Promise<SourceTree> {
+    const tree = await this.requestTree(treeSha);
+    if (!tree) {
+      throw new GitHubAppError('unavailable');
+    }
+    return tree;
+  }
+
+  findTree(commitSha: string): Promise<SourceTree | null> {
+    // The endpoint accepts a commit as well as a tree.
+    return this.requestTree(commitSha, (status) => MISSING_OBJECT.includes(status));
+  }
+
+  private async requestTree(
+    sha: string,
+    isExpected?: (status: number) => boolean,
+  ): Promise<SourceTree | null> {
     const { owner, repo } = this.target;
-    const response = await this.call('core', () =>
-      this.octokit.request('GET /repos/{owner}/{repo}/git/trees/{tree_sha}', {
-        owner,
-        repo,
-        tree_sha: treeSha,
-        recursive: '1',
-      }),
+    const response = await this.call(
+      'core',
+      () =>
+        this.octokit.request('GET /repos/{owner}/{repo}/git/trees/{tree_sha}', {
+          owner,
+          repo,
+          tree_sha: sha,
+          recursive: '1',
+        }),
+      isExpected,
     );
+    if (!response) {
+      return null;
+    }
     const files: SourceFile[] = [];
-    for (const { path, mode, sha, size } of response?.data.tree ?? []) {
-      if (path && sha && mode && REGULAR_FILE_MODES.has(mode)) {
-        files.push({ path, blobSha: sha, size: size ?? 0 });
+    for (const { path, mode, sha: blobSha, size } of response.data.tree) {
+      if (path && blobSha && mode && REGULAR_FILE_MODES.has(mode)) {
+        files.push({ path, blobSha, size: size ?? 0 });
       }
     }
-    return { files, complete: response?.data.truncated === false };
+    return { files, complete: !response.data.truncated };
   }
 
   async *readBlobs(blobs: readonly BlobRef[], maxBytes: number): AsyncIterable<BlobContent> {

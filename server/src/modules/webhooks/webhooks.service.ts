@@ -20,8 +20,9 @@ export class WebhooksService {
     const stored: unknown[] = await this.dataSource.query(
       // A repeated delivery changes nothing, unless processing has failed before.
       `INSERT INTO webhook_delivery
-         (delivery_id, event, action, installation_github_id, user_github_id, status)
-       VALUES ($1, $2, $3, $4, $5, $6)
+         (delivery_id, event, action, installation_github_id, repository_github_id, user_github_id,
+          status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
        ON CONFLICT (delivery_id) DO UPDATE SET status = 'received'
        WHERE webhook_delivery.status = 'failed'
        RETURNING id`,
@@ -30,6 +31,7 @@ export class WebhooksService {
         webhook.event,
         webhook.action,
         webhook.installationGithubId,
+        webhook.repositoryGithubId,
         webhook.userGithubId,
         webhook.actionable ? 'received' : 'skipped',
       ],

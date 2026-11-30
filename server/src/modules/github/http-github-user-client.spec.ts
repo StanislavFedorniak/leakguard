@@ -63,6 +63,7 @@ describe('fetchAccess', () => {
             fullName: 'org/repo-1',
             defaultBranch: 'main',
             isPrivate: true,
+            pushedAt: null,
             isAdmin: false,
           },
           {
@@ -70,6 +71,7 @@ describe('fetchAccess', () => {
             fullName: 'org/repo-2',
             defaultBranch: 'main',
             isPrivate: false,
+            pushedAt: null,
             isAdmin: true,
           },
         ],

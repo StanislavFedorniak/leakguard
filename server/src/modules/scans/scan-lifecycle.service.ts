@@ -1,14 +1,37 @@
-import type { ScanErrorCode } from '@leakguard/shared';
+import type { ScanErrorCode, ScanType } from '@leakguard/shared';
 import { Injectable } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, QueryFailedError } from 'typeorm';
 
 /** What the worker needs to know about the repository of a scan. */
 export interface ScanTarget {
   readonly scanId: string;
+  readonly type: ScanType;
+  /** Head of the last completed scan, whose result is in the database. */
+  readonly baseSha: string | null;
   readonly repositoryId: string;
   readonly installationId: string;
   readonly repositoryGithubId: string;
   readonly installationGithubId: string;
+}
+
+type StartedScan = ScanTarget & { readonly isAccessible: boolean };
+
+/** Another scan of the repository is running. */
+export class ScanBusyError extends Error {
+  constructor() {
+    super('Another scan of the repository is running');
+    this.name = 'ScanBusyError';
+  }
+}
+
+const UNIQUE_VIOLATION = '23505';
+
+function isRunningConflict(error: unknown): boolean {
+  if (!(error instanceof QueryFailedError)) {
+    return false;
+  }
+  const { code, constraint }: { code?: unknown; constraint?: unknown } = error.driverError;
+  return code === UNIQUE_VIOLATION && constraint === 'uq_scan_running';
 }
 
 /** Status changes of a scan: `queued` → `running` → `completed` | `failed`. */
@@ -18,22 +41,41 @@ export class ScanLifecycle {
 
   /**
    * Returns null when the scan is finished or does not exist. A scan that is already running is
-   * started again: its worker may have died.
+   * started again: its worker may have died. Throws `ScanBusyError` while another scan of the
+   * repository is running.
    */
-  async start(scanId: string): Promise<(ScanTarget & { isAccessible: boolean }) | null> {
-    const [rows]: [(ScanTarget & { isAccessible: boolean })[], number] =
-      await this.dataSource.query(
+  async start(scanId: string): Promise<StartedScan | null> {
+    const started = await this.claim(scanId);
+    if (!started) {
+      return null;
+    }
+    // Only now, when no other scan of the repository can be completed any more: the statement
+    // above may have waited for one and would still not see its result.
+    const [base]: { headSha: string | null }[] = await this.dataSource.query(
+      `SELECT head_sha AS "headSha" FROM scan WHERE repository_id = $1 AND status = 'completed'
+       ORDER BY finished_at DESC LIMIT 1`,
+      [started.repositoryId],
+    );
+    return { ...started, baseSha: base?.headSha ?? null };
+  }
+
+  private async claim(scanId: string): Promise<Omit<StartedScan, 'baseSha'> | null> {
+    try {
+      const [rows]: [Omit<StartedScan, 'baseSha'>[], number] = await this.dataSource.query(
         `UPDATE scan s
          SET status = 'running', started_at = COALESCE(s.started_at, now()), updated_at = now()
          FROM repository r JOIN installation i ON i.id = r.installation_id
          WHERE s.id = $1 AND r.id = s.repository_id AND s.status IN ('queued', 'running')
-         RETURNING s.id AS "scanId", r.id AS "repositoryId", i.id AS "installationId",
+         RETURNING s.id AS "scanId", s.type, r.id AS "repositoryId", i.id AS "installationId",
            r.github_id AS "repositoryGithubId", i.github_id AS "installationGithubId",
            (r.removed_at IS NULL AND i.deleted_at IS NULL AND i.suspended_at IS NULL)
              AS "isAccessible"`,
         [scanId],
       );
-    return rows[0] ?? null;
+      return rows[0] ?? null;
+    } catch (error) {
+      throw isRunningConflict(error) ? new ScanBusyError() : error;
+    }
   }
 
   /** The scan waits for the rate limit. */

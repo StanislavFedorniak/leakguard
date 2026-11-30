@@ -71,6 +71,7 @@ export async function createTestWorker({ app }: TestApp): Promise<TestWorker> {
   ).toString('base64');
   process.env.FINGERPRINT_PEPPER = FINGERPRINT_PEPPER;
   process.env.SCAN_MAX_FILES = '20';
+  process.env.SCAN_PUSH_DELAY_MS = '50';
   // The environment is validated when the module is loaded, so it is imported only now.
   const { WorkerModule } = await import('../../src/worker.module.js');
   const github = new FakeGitHubApp();

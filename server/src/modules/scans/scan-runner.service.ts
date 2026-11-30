@@ -29,6 +29,7 @@ import { createHmacFingerprinter } from './hmac-fingerprinter.js';
 import type { ScanTarget } from './scan-lifecycle.service.js';
 import type { FoundFinding, KnownOccurrence, ReadCommit, ScanOutcome } from './scan-outcome.js';
 import { ScannedCommit } from './scanned-commit.entity.js';
+import { changedFiles } from './tree-diff.js';
 
 const MAX_TOTAL_BYTES = 100 * 1024 * 1024;
 /** GitHub asks for few simultaneous requests. */
@@ -89,7 +90,8 @@ export class ScanRunner {
       ? await reader.readTree(head.treeSha)
       : { files: [], complete: true };
 
-    const { scannedPaths, gitignore } = await this.scanHead(context, tree.files);
+    const files = head ? await this.filesToScan(reader, target, head, tree) : [];
+    const { scannedPaths, gitignore } = await this.scanHead(context, tree, files);
     const readCommits = await this.scanHistory(context, target.repositoryId, commits);
 
     const headSha = head?.sha ?? null;
@@ -109,7 +111,7 @@ export class ScanRunner {
       headSha,
       findings: [...findings.values()],
       commits: readCommits,
-      filesTotal: tree.files.length,
+      filesTotal: files.length,
       filesScanned: scannedPaths.size,
       categories: Object.fromEntries(
         rules.detector.rules.map(({ id, category }) => [id, category]),
@@ -118,8 +120,29 @@ export class ScanRunner {
     };
   }
 
+  /**
+   * What differs from the state of the last scan. The result for a file depends only on its path
+   * and content, so the stored result of the others still holds.
+   */
+  private async filesToScan(
+    reader: RepositoryReader,
+    { type, baseSha }: ScanTarget,
+    head: SourceCommit,
+    tree: SourceTree,
+  ): Promise<readonly SourceFile[]> {
+    if (type !== 'incremental' || baseSha === null) {
+      return tree.files;
+    }
+    if (baseSha === head.sha) {
+      return [];
+    }
+    const base = await reader.findTree(baseSha);
+    return base?.complete ? changedFiles(base.files, tree.files) : tree.files;
+  }
+
   private async scanHead(
     { reader, rules: { detector }, aggregator }: Context,
+    tree: SourceTree,
     files: readonly SourceFile[],
   ): Promise<HeadResult> {
     const selected = selectFiles(files, (path) => detector.isIgnored(path), {
@@ -131,7 +154,7 @@ export class ScanRunner {
     for (const { path, blobSha } of selected) {
       addTo(pathsByBlob, blobSha, path);
     }
-    const gitignoreFile = files.find(({ path }) => path === GITIGNORE);
+    const gitignoreFile = tree.files.find(({ path }) => path === GITIGNORE);
     const blobs: BlobRef[] = selected.map(({ blobSha, size }) => ({ sha: blobSha, size }));
     if (gitignoreFile && gitignoreFile.size <= this.maxFileBytes) {
       // Needed for the check even when the file itself was not selected.

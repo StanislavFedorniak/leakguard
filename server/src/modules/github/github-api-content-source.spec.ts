@@ -239,6 +239,30 @@ describe('readTree', () => {
   });
 });
 
+describe('findTree', () => {
+  it('returns the files of a commit', async () => {
+    answers[`${REPO}/git/trees/c`] = () =>
+      Response.json({ truncated: false, tree: [entry('a', '100644')] });
+
+    const tree = await (await open()).findTree('c');
+
+    expect(tree).toEqual({ files: [{ path: 'a', blobSha: 'a', size: 5 }], complete: true });
+  });
+
+  it.each([404, 409, 422])('returns null for the status %i', async (code) => {
+    answers[`${REPO}/git/trees/c`] = () => status(code);
+
+    await expect((await open()).findTree('c')).resolves.toBeNull();
+  });
+
+  it('does not take another failure for a missing commit', async () => {
+    answers[`${REPO}/git/trees/c`] = () => status(403);
+
+    await expect((await open()).findTree('c')).rejects.toMatchObject({ reason: 'unavailable' });
+    await expect((await open()).readTree('c')).rejects.toMatchObject({ reason: 'unavailable' });
+  });
+});
+
 describe('readCommitFiles', () => {
   it('reads all pages without removed files', async () => {
     answers[`${REPO}/commits/c`] = ({ query }) =>

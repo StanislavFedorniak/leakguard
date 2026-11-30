@@ -54,6 +54,8 @@ export interface RepositoryReader {
   /** Newest first, from the head of the default branch. Empty for an empty repository. */
   listCommits(limit: number): Promise<SourceCommit[]>;
   readTree(treeSha: string): Promise<SourceTree>;
+  /** Files of a commit; null when GitHub no longer has it, e.g. after a force push. */
+  findTree(commitSha: string): Promise<SourceTree | null>;
   /** Every distinct blob exactly once. */
   readBlobs(blobs: readonly BlobRef[], maxBytes: number): AsyncIterable<BlobContent>;
   /** Null when GitHub cannot produce the diff. */

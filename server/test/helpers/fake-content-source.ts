@@ -25,6 +25,8 @@ export class FakeRepository implements RepositoryReader {
   readonly readBlobShas: string[] = [];
   /** Runs after the commits were listed. */
   onRead: () => Promise<void> = () => Promise.resolve();
+  /** Files by commit, as they were when it was added. A missing commit is gone from GitHub. */
+  readonly trees = new Map<string, SourceTree>();
   private readonly blobs = new Map<string, string>();
 
   /** Replaces the state of the branch. */
@@ -60,6 +62,7 @@ export class FakeRepository implements RepositoryReader {
       files,
       ...overrides,
     });
+    this.trees.set(sha, this.tree());
     return sha;
   }
 
@@ -76,18 +79,45 @@ export class FakeRepository implements RepositoryReader {
     ]);
   }
 
+  /** Replaces the state of the branch by a commit with the difference. Returns its sha. */
+  push(name: string, files: Record<string, string>): string {
+    const before = this.files;
+    this.setFiles(files);
+    const changed = [...this.files].filter(([path, content]) => before.get(path) !== content);
+    return this.addCommit(
+      name,
+      changed.map(([path, content]) => {
+        const lines = content.split('\n');
+        return {
+          path,
+          blobSha: fakeSha(content),
+          additions: lines.length,
+          patch: [`@@ -0,0 +1,${lines.length} @@`, ...lines.map((line) => `+${line}`)].join('\n'),
+        };
+      }),
+    );
+  }
+
   async listCommits(limit: number): Promise<SourceCommit[]> {
     await this.onRead();
     return this.commits.slice(0, limit);
   }
 
   readTree(): Promise<SourceTree> {
+    return Promise.resolve(this.tree());
+  }
+
+  findTree(commitSha: string): Promise<SourceTree | null> {
+    return Promise.resolve(this.trees.get(commitSha) ?? null);
+  }
+
+  private tree(): SourceTree {
     const files = [...this.files].map(([path, content]) => ({
       path,
       blobSha: fakeSha(content),
       size: Buffer.byteLength(content),
     }));
-    return Promise.resolve({ files, complete: this.treeComplete });
+    return { files, complete: this.treeComplete };
   }
 
   async *readBlobs(refs: readonly BlobRef[]): AsyncIterable<BlobContent> {

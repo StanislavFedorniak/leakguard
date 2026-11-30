@@ -43,6 +43,8 @@ describe('validateWorkerEnv', () => {
     expect(withEnv({ SCAN_MAX_FILES: '0' })).toThrow(/SCAN_MAX_FILES/);
     expect(withEnv({ SCAN_MAX_FILES: '7' })().SCAN_MAX_FILES).toBe(7);
     expect(withEnv({})().SCAN_MAX_COMMITS).toBe(100);
+    expect(withEnv({})().SCAN_PUSH_DELAY_MS).toBe(5000);
+    expect(withEnv({ SCAN_PUSH_DELAY_MS: '-1' })).toThrow(/SCAN_PUSH_DELAY_MS/);
   });
 
   it('rejects a missing DATABASE_URL', () => {

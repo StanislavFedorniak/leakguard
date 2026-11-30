@@ -118,11 +118,12 @@ async function createScan(status = 'queued'): Promise<string> {
 }
 
 async function rescan(): Promise<void> {
-  await fromWorker(ScanQueue).addOrThrow([await createScan()]);
+  await fromWorker(ScanQueue).addOrThrow([{ id: await createScan(), type: 'manual' }]);
   await settled();
 }
 
 interface ScanRow {
+  id: string;
   status: string;
   error_code: string | null;
   files_total: number;
@@ -640,7 +641,7 @@ describe('failures', () => {
     }, WAIT);
     // The sweep does not add it once more.
     await fromWorker(ScanQueue).addOrThrow(
-      (await scans()).map((scan) => (scan as ScanRow & { id: string }).id),
+      (await scans()).map(({ id }) => ({ id, type: 'initial' })),
     );
     expect(await scanQueue.getWaitingCount()).toBe(0);
 

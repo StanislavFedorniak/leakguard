@@ -3,6 +3,8 @@ export interface WebhookEvent {
   readonly event: string;
   readonly action: string | null;
   readonly installationGithubId: string | null;
+  /** Only for a push. */
+  readonly repositoryGithubId: string | null;
   /** Only for a withdrawn authorization. */
   readonly userGithubId: string | null;
   /** Whether the worker has to do something. */
@@ -16,6 +18,8 @@ export const INSTALLATION_EVENTS: ReadonlySet<string> = new Set([
 ]);
 
 export const AUTHORIZATION_EVENT = 'github_app_authorization';
+
+export const PUSH_EVENT = 'push';
 
 const EVENT_NAME = /^[a-z_]{1,64}$/;
 
@@ -49,6 +53,20 @@ function idOf(value: unknown): string | null {
   return typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? String(id) : null;
 }
 
+/**
+ * Whether the push changed the default branch. These fields only filter signals and are not kept:
+ * what there is to scan is read from GitHub.
+ */
+function isDefaultBranchPush(payload: Record<string, unknown>): boolean {
+  const branch = isRecord(payload.repository) ? payload.repository.default_branch : undefined;
+  return (
+    typeof branch === 'string' &&
+    branch !== '' &&
+    payload.ref === `refs/heads/${branch}` &&
+    payload.deleted !== true
+  );
+}
+
 /** Throws `InvalidWebhookError` when a known event lacks what we need. */
 export function parseWebhook(event: string | undefined, body: Buffer): WebhookEvent {
   if (!event || !EVENT_NAME.test(event)) {
@@ -58,19 +76,34 @@ export function parseWebhook(event: string | undefined, body: Buffer): WebhookEv
   const action =
     typeof payload.action === 'string' && EVENT_NAME.test(payload.action) ? payload.action : null;
   const installationGithubId = idOf(payload.installation);
+  const ignored: WebhookEvent = {
+    event,
+    action,
+    installationGithubId,
+    repositoryGithubId: null,
+    userGithubId: null,
+    actionable: false,
+  };
 
   if (INSTALLATION_EVENTS.has(event)) {
     if (!installationGithubId) {
       throw new InvalidWebhookError();
     }
-    return { event, action, installationGithubId, userGithubId: null, actionable: true };
+    return { ...ignored, actionable: true };
   }
   if (event === AUTHORIZATION_EVENT && action === 'revoked') {
     const userGithubId = idOf(payload.sender);
     if (!userGithubId) {
       throw new InvalidWebhookError();
     }
-    return { event, action, installationGithubId, userGithubId, actionable: true };
+    return { ...ignored, userGithubId, actionable: true };
   }
-  return { event, action, installationGithubId, userGithubId: null, actionable: false };
+  if (event === PUSH_EVENT && isDefaultBranchPush(payload)) {
+    const repositoryGithubId = idOf(payload.repository);
+    if (!installationGithubId || !repositoryGithubId) {
+      throw new InvalidWebhookError();
+    }
+    return { ...ignored, repositoryGithubId, actionable: true };
+  }
+  return ignored;
 }

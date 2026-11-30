@@ -98,7 +98,7 @@ export class WorkerEnvironmentVariables extends EnvironmentVariables {
   @Max(50_000)
   SCAN_MAX_FILES: number = 5000;
 
-  /** Commits of the history read by a full scan. */
+  /** Commits of the history read by a scan. */
   @IsInt()
   @Min(1)
   @Max(1000)
@@ -108,6 +108,12 @@ export class WorkerEnvironmentVariables extends EnvironmentVariables {
   @Min(1024)
   @Max(1_048_576) // The detector accepts no more.
   SCAN_MAX_FILE_BYTES: number = 1_048_576;
+
+  /** How long a scan waits for more pushes, and for GitHub to show the last one everywhere. */
+  @IsInt()
+  @Min(0)
+  @Max(600_000)
+  SCAN_PUSH_DELAY_MS: number = 5000;
 }
 
 export function decodePrivateKey(value: string): string {
