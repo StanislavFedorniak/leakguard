@@ -1,4 +1,9 @@
-import type { InstallationList, Page, RepositorySummary } from '@leakguard/shared';
+import type {
+  InstallationList,
+  Page,
+  RepositoryDetails,
+  RepositorySummary,
+} from '@leakguard/shared';
 import { apiGet } from './http';
 
 export type RepositoryQuery = {
@@ -10,6 +15,10 @@ export type RepositoryQuery = {
 
 export function fetchInstallations(signal?: AbortSignal): Promise<InstallationList> {
   return apiGet('/installations', signal);
+}
+
+export function fetchRepository(id: string, signal?: AbortSignal): Promise<RepositoryDetails> {
+  return apiGet(`/repositories/${encodeURIComponent(id)}`, signal);
 }
 
 export function fetchRepositories(

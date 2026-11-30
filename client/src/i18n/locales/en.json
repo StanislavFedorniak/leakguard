@@ -27,7 +27,11 @@
   },
   "notFound": {
     "title": "Page not found",
-    "back": "Back to home"
+    "back": "Back to home",
+    "resource": {
+      "title": "Not found",
+      "description": "It does not exist, or you have no access to it."
+    }
   },
   "auth": {
     "signIn": "Sign in",
@@ -93,5 +97,73 @@
     "previous": "Previous",
     "next": "Next",
     "position": "Page {{page}} of {{total}}"
+  },
+  "severity": {
+    "low": "Low",
+    "medium": "Medium",
+    "high": "High",
+    "critical": "Critical"
+  },
+  "github": {
+    "name": "GitHub",
+    "open": "Open on GitHub",
+    "openNamed": "{{name}} on GitHub",
+    "commit": "Commit {{sha}}"
+  },
+  "repository": {
+    "back": "All repositories",
+    "loading": "Loading the repository…",
+    "unavailable": "Could not load the repository. Try again later.",
+    "risk": "Risk index",
+    "riskHint": "Out of 100, over the open findings",
+    "openFindings": "Open findings"
+  },
+  "scans": {
+    "title": "Scans",
+    "loading": "Loading scans…",
+    "unavailable": "Could not load the scans. Try again later.",
+    "backToRepository": "Back to the repository",
+    "createdAt": "Created",
+    "type": "Type",
+    "status": "Status",
+    "duration": "Duration",
+    "newFindings": "New findings",
+    "filesScanned": "Files scanned",
+    "filesSkipped": "Files skipped",
+    "filesTotal": "Files in total",
+    "commitsScanned": "Commits scanned",
+    "inProgress": "The page updates by itself when the scan ends.",
+    "types": {
+      "initial": "Initial scan",
+      "incremental": "Push scan",
+      "manual": "Manual scan"
+    },
+    "statuses": {
+      "queued": "Queued",
+      "running": "Running",
+      "completed": "Completed",
+      "failed": "Failed"
+    },
+    "errors": {
+      "repository_unavailable": "The repository is not available on GitHub, or access to it was removed.",
+      "github_error": "GitHub did not return the contents of the repository.",
+      "internal_error": "The scan failed because of an internal error."
+    },
+    "none": {
+      "title": "No scans yet",
+      "description": "The first scan starts automatically after the repository is added."
+    },
+    "start": {
+      "action": "Scan now",
+      "scanning": "Scanning…",
+      "error": {
+        "active": "A scan is already queued or running.",
+        "tooSoon": "The repository was scanned recently. Try again later.",
+        "tooSoonUntil": "The repository was scanned recently. Try again in {{time}}.",
+        "forbidden": "Only owners can start a scan.",
+        "notFound": "The repository is no longer available to you.",
+        "unknown": "Could not start the scan. Try again later."
+      }
+    }
   }
 }

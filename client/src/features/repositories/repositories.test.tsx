@@ -67,8 +67,10 @@ describe('repositories page', () => {
     expect(accounts.getByText('octo-org')).toBeInTheDocument();
     expect(accounts.getByText('Owner')).toBeInTheDocument();
     const link = await screen.findByRole('link', { name: 'octo-org/demo' });
-    expect(link).toHaveAttribute('href', 'https://github.com/octo-org/demo');
-    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(link).toHaveAttribute('href', '/repositories/r1');
+    const external = screen.getByRole('link', { name: 'octo-org/demo on GitHub' });
+    expect(external).toHaveAttribute('href', 'https://github.com/octo-org/demo');
+    expect(external).toHaveAttribute('rel', 'noopener noreferrer');
     expect(screen.getByText('develop')).toBeInTheDocument();
     expect(screen.getByText('Private')).toBeInTheDocument();
   });
