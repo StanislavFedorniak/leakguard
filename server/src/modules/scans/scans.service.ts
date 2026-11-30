@@ -50,7 +50,7 @@ export class ScansService {
   async start(userId: string, repositoryId: string): Promise<ManualScanResult> {
     const result = await this.scheduler.scheduleManual(repositoryId, userId);
     if (result.outcome === 'scheduled') {
-      await this.queue.add([result.scan.id]);
+      await this.queue.add([result.scan]);
     }
     return result;
   }

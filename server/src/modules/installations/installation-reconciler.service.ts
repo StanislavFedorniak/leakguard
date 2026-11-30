@@ -38,7 +38,7 @@ export class InstallationReconciler {
     }
     const repositories = await this.github.listAllRepositories(installationGithubId);
 
-    const scanIds = await this.dataSource.transaction(async (manager) => {
+    const scans = await this.dataSource.transaction(async (manager) => {
       const ids = await this.store.upsertInstallations(manager, [installation]);
       const installationId = ids.get(installationGithubId);
       if (!installationId) {
@@ -55,8 +55,11 @@ export class InstallationReconciler {
       );
       await manager.update(Installation, installationId, { repositoriesSyncedAt: new Date() });
       await this.store.recalculateRoles(manager, [installationId], { mayRaise: true });
-      return this.scans.scheduleInitial(manager, installationId);
+      return [
+        ...(await this.scans.scheduleInitial(manager, installationId)),
+        ...(await this.scans.scheduleMissed(manager, installationId, repositories)),
+      ];
     });
-    await this.scanQueue.add(scanIds);
+    await this.scanQueue.add(scans);
   }
 }

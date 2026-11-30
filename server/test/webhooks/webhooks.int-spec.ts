@@ -44,6 +44,7 @@ let db: DataSource;
 let deliveryQueue: Queue;
 let syncQueue: Queue;
 let scanQueue: Queue;
+let pushScanQueue: Queue;
 let maintenanceQueue: Queue;
 
 beforeAll(async () => {
@@ -56,6 +57,7 @@ beforeAll(async () => {
   deliveryQueue = queue(QueueName.WebhookDelivery);
   syncQueue = queue(QueueName.InstallationSync);
   scanQueue = queue(QueueName.ScanInitial);
+  pushScanQueue = queue(QueueName.ScanIncremental);
   maintenanceQueue = queue(QueueName.Maintenance);
   // A previous run may have left jobs and schedulers behind.
   const redis = test.app.get<Redis>(REQUEST_REDIS, { strict: false });
@@ -130,7 +132,7 @@ async function statuses(): Promise<string[]> {
 /** Waits until the worker has nothing left to do. */
 async function settled(): Promise<void> {
   await vi.waitFor(async () => {
-    for (const queue of [deliveryQueue, syncQueue, scanQueue]) {
+    for (const queue of [deliveryQueue, syncQueue, scanQueue, pushScanQueue]) {
       const counts = await queue.getJobCounts('waiting', 'active', 'delayed', 'prioritized');
       expect(Object.values(counts).every((jobs) => jobs === 0)).toBe(true);
     }

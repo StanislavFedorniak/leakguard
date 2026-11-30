@@ -14,6 +14,8 @@ export interface GitHubRepository {
   readonly fullName: string;
   readonly defaultBranch: string;
   readonly isPrivate: boolean;
+  /** The last push to any branch. Null when there was none. */
+  readonly pushedAt: Date | null;
 }
 
 /** What one user can access through one installation. */
@@ -52,6 +54,7 @@ interface RepositoryPayload {
   full_name: string;
   default_branch: string;
   private: boolean;
+  pushed_at?: string | null;
 }
 
 export function toGitHubRepository(data: RepositoryPayload): GitHubRepository {
@@ -60,5 +63,6 @@ export function toGitHubRepository(data: RepositoryPayload): GitHubRepository {
     fullName: data.full_name,
     defaultBranch: data.default_branch,
     isPrivate: data.private,
+    pushedAt: data.pushed_at ? new Date(data.pushed_at) : null,
   };
 }

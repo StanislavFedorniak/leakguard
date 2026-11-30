@@ -8,6 +8,7 @@ import { HttpGitHubAppClient } from './http-github-app-client.js';
 const TOKEN = 'ghs_FAKE';
 /** GitHub issues keys in the PKCS#1 format. */
 const keys = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const PUSHED_AT = '2026-11-30T10:00:00Z';
 const pem = keys.privateKey.export({ type: 'pkcs1', format: 'pem' });
 const values: Record<string, string> = {
   GITHUB_APP_CLIENT_ID: 'fake-client-id',
@@ -29,7 +30,13 @@ let calls: Call[];
 let client: HttpGitHubAppClient;
 
 function repository(id: number) {
-  return { id, full_name: `org/repo-${id}`, default_branch: 'main', private: true };
+  return {
+    id,
+    full_name: `org/repo-${id}`,
+    default_branch: 'main',
+    private: true,
+    pushed_at: PUSHED_AT,
+  };
 }
 
 function repositories(first: number, count: number) {
@@ -84,7 +91,13 @@ describe('listAllRepositories', () => {
     stubGitHub(() => Response.json({ total_count: 1, repositories: [repository(1)] }));
 
     await expect(client.listAllRepositories('7')).resolves.toEqual([
-      { githubId: '1', fullName: 'org/repo-1', defaultBranch: 'main', isPrivate: true },
+      {
+        githubId: '1',
+        fullName: 'org/repo-1',
+        defaultBranch: 'main',
+        isPrivate: true,
+        pushedAt: new Date(PUSHED_AT),
+      },
     ]);
 
     const [tokenCall, listCall] = calls;

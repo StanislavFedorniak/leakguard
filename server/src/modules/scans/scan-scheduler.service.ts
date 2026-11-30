@@ -1,5 +1,7 @@
+import type { ScanType } from '@leakguard/shared';
 import { Injectable } from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
+import type { GitHubRepository } from '../github/github-types.js';
 import { Scan } from './scan.entity.js';
 
 /** A failed scan is not repeated at every sign-in. */
@@ -9,6 +11,15 @@ const STUCK_AFTER = '1 minute';
 const STUCK_LIMIT = 1000;
 /** Manual scans of a repository spend the request limit of the whole installation. */
 const MANUAL_COOLDOWN_SECONDS = 300;
+
+/** A push right before a scan may be missing in what that scan has read. */
+const MISSED_PUSH_MARGIN = '1 minute';
+
+/** What the queue needs to know. */
+export interface ScanRef {
+  readonly id: string;
+  readonly type: ScanType;
+}
 
 export type ManualScanResult =
   | { readonly outcome: 'scheduled'; readonly scan: Scan }
@@ -23,8 +34,8 @@ export class ScanScheduler {
    * Creates the first scan of every repository that has none. Runs in the transaction that stores
    * the repositories, so a repository cannot be left without a scan. Returns the new scans.
    */
-  async scheduleInitial(manager: EntityManager, installationId: string): Promise<string[]> {
-    const rows: { id: string }[] = await manager.query(
+  async scheduleInitial(manager: EntityManager, installationId: string): Promise<ScanRef[]> {
+    return manager.query(
       `INSERT INTO scan (repository_id, type)
        SELECT r.id, 'initial' FROM repository r
        WHERE r.installation_id = $1 AND r.removed_at IS NULL AND NOT EXISTS (
@@ -34,10 +45,63 @@ export class ScanScheduler {
        )
        ON CONFLICT (repository_id) WHERE type <> 'incremental' AND status IN ('queued', 'running')
        DO NOTHING
-       RETURNING id`,
+       RETURNING id, type`,
       [installationId, RETRY_AFTER],
     );
-    return rows.map(({ id }) => id);
+  }
+
+  /**
+   * After a push. A scan that is still queued will read the state after the push, so pushes that
+   * come together share it. One that is running may have read the state before.
+   */
+  async scheduleIncremental(repositoryGithubId: string): Promise<ScanRef[]> {
+    return this.dataSource.manager.query(
+      `INSERT INTO scan (repository_id, type)
+       SELECT r.id, 'incremental'
+       FROM repository r JOIN installation i ON i.id = r.installation_id
+       WHERE r.github_id = $1
+         AND r.removed_at IS NULL AND i.deleted_at IS NULL AND i.suspended_at IS NULL
+         AND NOT EXISTS (
+           SELECT 1 FROM scan s WHERE s.repository_id = r.id AND s.status = 'queued'
+         )
+       RETURNING id, type`,
+      [repositoryGithubId],
+    );
+  }
+
+  /**
+   * GitHub does not repeat webhooks, so a push may go unnoticed. A repository that was pushed to
+   * after its last scan is scanned; a push to another branch costs one scan without changes.
+   */
+  async scheduleMissed(
+    manager: EntityManager,
+    installationId: string,
+    repositories: readonly Pick<GitHubRepository, 'githubId' | 'pushedAt'>[],
+  ): Promise<ScanRef[]> {
+    return manager.query(
+      `INSERT INTO scan (repository_id, type)
+       SELECT r.id, 'incremental'
+       FROM unnest($2::bigint[], $3::timestamptz[]) AS p(github_id, pushed_at)
+       JOIN repository r ON r.github_id = p.github_id AND r.installation_id = $1
+       CROSS JOIN LATERAL (
+         SELECT s.started_at FROM scan s WHERE s.repository_id = r.id AND s.status = 'completed'
+         ORDER BY s.finished_at DESC LIMIT 1
+       ) last
+       WHERE p.pushed_at > last.started_at - $4::interval AND NOT EXISTS (
+         SELECT 1 FROM scan s WHERE s.repository_id = r.id AND (
+           s.status IN ('queued', 'running')
+           OR (s.status = 'failed' AND s.finished_at > now() - $5::interval)
+         )
+       )
+       RETURNING id, type`,
+      [
+        installationId,
+        repositories.map(({ githubId }) => githubId),
+        repositories.map(({ pushedAt }) => pushedAt),
+        MISSED_PUSH_MARGIN,
+        RETRY_AFTER,
+      ],
+    );
   }
 
   /** The unique index of active scans decides between simultaneous requests. */
@@ -75,14 +139,13 @@ export class ScanScheduler {
   }
 
   /** Scans that should be in the queue by now. Some may be there already. */
-  async findUnfinished(): Promise<string[]> {
-    const rows: { id: string }[] = await this.dataSource.query(
-      `SELECT id FROM scan
-       WHERE type <> 'incremental' AND status IN ('queued', 'running')
+  async findUnfinished(): Promise<ScanRef[]> {
+    return this.dataSource.query(
+      `SELECT id, type FROM scan
+       WHERE status IN ('queued', 'running')
          AND created_at < now() - $1::interval
        ORDER BY created_at LIMIT $2`,
       [STUCK_AFTER, STUCK_LIMIT],
     );
-    return rows.map(({ id }) => id);
   }
 }

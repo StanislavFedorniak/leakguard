@@ -18,6 +18,7 @@ describe('parseWebhook', () => {
         event,
         action: 'added',
         installationGithubId: '7',
+        repositoryGithubId: null,
         userGithubId: null,
         actionable: true,
       });
@@ -31,8 +32,55 @@ describe('parseWebhook', () => {
       event: 'github_app_authorization',
       action: 'revoked',
       installationGithubId: null,
+      repositoryGithubId: null,
       userGithubId: '5',
       actionable: true,
+    });
+  });
+
+  describe('push', () => {
+    const push = {
+      ref: 'refs/heads/release/1',
+      before: 'a',
+      after: 'b',
+      installation: { id: 7 },
+      repository: { id: 9, default_branch: 'release/1' },
+      sender: { id: 5 },
+      commits: [{ message: 'x' }],
+    };
+
+    it('takes only the ids', () => {
+      expect(parseWebhook('push', json(push))).toEqual({
+        event: 'push',
+        action: null,
+        installationGithubId: '7',
+        repositoryGithubId: '9',
+        userGithubId: null,
+        actionable: true,
+      });
+    });
+
+    it.each([
+      ['another branch', { ref: 'refs/heads/other' }],
+      ['a branch with the same end', { ref: 'refs/heads/x/release/1' }],
+      ['a tag of the same name', { ref: 'refs/tags/release/1' }],
+      ['a deleted branch', { deleted: true }],
+      ['no branch name', { ref: 'refs/heads/', repository: { id: 9, default_branch: '' } }],
+      ['no repository', { repository: null }],
+    ])('ignores %s', (_case, changes) => {
+      expect(parseWebhook('push', json({ ...push, ...changes }))).toMatchObject({
+        actionable: false,
+        repositoryGithubId: null,
+      });
+    });
+
+    it.each([
+      { installation: undefined },
+      { repository: { id: '9', default_branch: 'release/1' } },
+    ])('rejects %j', (changes) => {
+      expect(() => parseWebhook('push', json({ ...push, ...changes }))).toThrow(
+        InvalidWebhookError,
+      );
     });
   });
 

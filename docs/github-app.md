@@ -77,8 +77,8 @@ everything still works, but changes are noticed at the next sign-in or at night.
      `<APP_URL>/api/v1/webhooks/github`;
    - **Secret**: the value of `GITHUB_WEBHOOK_SECRET`;
    - **SSL verification**: enabled.
-3. Subscribe to no events. GitHub sends `installation`, `installation_repositories` and
-   `github_app_authorization` to every app.
+3. Under **Permissions & events** subscribe to **Push**. GitHub sends `installation`,
+   `installation_repositories` and `github_app_authorization` to every app.
 
 **Advanced → Recent Deliveries** shows the answers of the API (202 is success) and can redeliver.
 The address of a quick tunnel changes with every start, and the API is public while it runs.

@@ -1,15 +1,19 @@
 import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
-import { Logger } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { DelayedError, type Job } from 'bullmq';
 import { QueueName } from '../../queue/queue.constants.js';
 import { GitHubAppError } from '../github/github-app-client.js';
-import { ScanLifecycle } from './scan-lifecycle.service.js';
+import { ScanBusyError, ScanLifecycle } from './scan-lifecycle.service.js';
 import type { ScanJob } from './scan.queue.js';
 import { ScanService } from './scan.service.js';
 
-@Processor(QueueName.ScanInitial, { concurrency: 2, lockDuration: 60_000 })
-export class ScanProcessor extends WorkerHost {
-  private readonly logger = new Logger(ScanProcessor.name);
+const OPTIONS = { concurrency: 2, lockDuration: 60_000 };
+/** How soon to look again whether the other scan of the repository has finished. */
+const BUSY_DELAY_MS = 3000;
+
+@Injectable()
+abstract class ScanJobProcessor extends WorkerHost {
+  private readonly logger = new Logger(ScanJobProcessor.name);
 
   constructor(
     private readonly scans: ScanService,
@@ -23,6 +27,11 @@ export class ScanProcessor extends WorkerHost {
     try {
       await this.scans.process(scanId);
     } catch (error) {
+      if (error instanceof ScanBusyError && token) {
+        // Does not count as an attempt, see below.
+        await job.moveToDelayed(Date.now() + BUSY_DELAY_MS, token);
+        throw new DelayedError();
+      }
       const isGitHub = error instanceof GitHubAppError;
       // Only the name: a message may quote a statement with its parameters.
       const reason = isGitHub ? error.reason : error instanceof Error ? error.name : 'unknown';
@@ -57,3 +66,9 @@ export class ScanProcessor extends WorkerHost {
     }
   }
 }
+
+@Processor(QueueName.ScanInitial, OPTIONS)
+export class ScanProcessor extends ScanJobProcessor {}
+
+@Processor(QueueName.ScanIncremental, OPTIONS)
+export class IncrementalScanProcessor extends ScanJobProcessor {}

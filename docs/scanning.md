@@ -1,7 +1,8 @@
 # Scanning
 
 After the GitHub App is installed, the worker scans every granted repository: the current files of
-the default branch and what the latest commits added. The detection itself is described in
+the default branch and what the latest commits added. After a push to that branch it scans only what
+has changed. The detection itself is described in
 [detector-calibration.md](detector-calibration.md), the tables in [database.md](database.md).
 
 ## Sequence
@@ -60,6 +61,81 @@ flowchart TD
     O --> S[Save in one transaction]
     S --> P([completed])
 ```
+
+### Scan of a push
+
+Let `T₀` be the tree of the commit the last completed scan has read and `T₁` the tree of the present
+head, both as sets of pairs (path, blob). The files to read are
+
+```
+Δ = T₁ \ T₀
+```
+
+What was found in the rest is already stored; a path that is missing in `T₁` was deleted. A renamed
+file is in `Δ`, because the path affects the result. Complexity: `O(|T₀| + |T₁|)` in memory and
+`2 + |Δ| / 50` requests or so, plus one for each new commit.
+
+**The result on the branch is the same as that of a full scan**, as long as the rules stay the same
+and no limit is hit. The detections in a file are a function `d(path, blob)` only. Let the database
+hold `D(T₀) = ⋃ d(x), x ∈ T₀` (true after a full scan). The scan adds `d(x)` for `x ∈ Δ` and removes
+what was found at the paths that were deleted or read again, so what stays is `d(x)` for
+`x ∈ T₀ ∩ T₁`. Together that is `D((T₀ ∩ T₁) ∪ (T₁ \ T₀)) = D(T₁)`. By induction it holds after any
+number of pushes. The checks of configuration files always use the whole `T₁`. A test compares both
+kinds of scans after each of 25 random edits.
+
+The trees are compared instead of using `GET /compare`, which lists at most 300 files and, after a
+force push, compares with the common ancestor instead of the old head, so it misses deleted files.
+The webhook only says that there was a push. What it says about commits is not used, so it does not
+matter if it is lost, late or repeated.
+
+Everything is read as in a full scan when there is no completed scan yet, when GitHub no longer has
+the old commit, or when its tree is not complete.
+
+```mermaid
+flowchart TD
+    A([push]) --> B{Default branch?}
+    B -- no --> X([skipped])
+    B -- yes --> C{Is a scan queued?}
+    C -- yes --> Y([it will read this push too])
+    C -- no --> D[Store a queued scan, wait 5 s]
+    D --> E{Is another scan running?}
+    E -- yes --> W[Try again in 3 s] --> E
+    E -- no --> F[Become the running one, read T1 and T0]
+    F --> G{T0 available and complete?}
+    G -- yes --> H["Δ = T1 \ T0"]
+    G -- no --> I["Δ = T1"]
+    H --> J[Scan Δ and the commits not scanned before]
+    I --> J
+    J --> K([Save in one transaction])
+```
+
+Measured on a real repository (130 files, 75 commits):
+
+| State          | Files read | Commits read | Time  | Same result as a full scan |
+| -------------- | ---------- | ------------ | ----- | -------------------------- |
+| Full scan      | 128        | 75           | 8.9 s |                            |
+| 1 commit ago   | 0          | 1            | 1.8 s | yes                        |
+| 10 commits ago | 31         | 10           | 2.7 s | yes                        |
+| 40 commits ago | 74         | 40           | 5.2 s | yes                        |
+
+### One scan at a time
+
+A slow scan of an old state must not overwrite the result of a newer one. The index `uq_scan_running`
+allows one running scan per repository; another one waits in the queue without using up attempts. The
+base `T₀` is read only after a scan has become the running one, because until then another scan may
+still be saved. Pushes have a queue of their own, so long full scans of other repositories do not
+delay them.
+
+A queued scan reads the head only after it has started, so all pushes before that share it. The delay
+of 5 seconds (`SCAN_PUSH_DELAY_MS`) collects them, and gives GitHub time to show the push everywhere.
+
+A push whose webhook was lost is found by the nightly synchronization: `pushed_at` of the repository
+is later than the start of its last scan.
+
+### Notifications
+
+A full scan sends one notification if it found anything new. A scan of a push sends one for each new
+finding, or a single one if there are more than 10.
 
 ### Selection of files
 
@@ -124,6 +200,7 @@ The severity of a finding is that of its strongest occurrence and is recalculate
 | Worker dies                           | Another one starts the scan again                    |
 | Scan that kills its worker repeatedly | `failed`                                             |
 | Redis not available                   | The scan waits in PostgreSQL                         |
+| Another scan is running               | Tried again in 3 seconds, no attempt is used         |
 | Two workers run one scan              | An advisory lock; the second result is discarded     |
 | Initial scan failed                   | Repeated by a synchronization after 12 hours         |
 
@@ -138,6 +215,10 @@ The severity of a finding is that of its strongest occurrence and is recalculate
 
 ## Limitations
 
+- Only the default branch is scanned. A secret on another branch is found when it is merged; after a
+  squash merge the intermediate commits of that branch are never read.
+- A push does not read unchanged files, so new rules, and files a limit has left out, need a full
+  scan. An owner can start one.
 - Merge commits are not read: their diff repeats the merged commits. A secret added while resolving
   a conflict is found only if it is still on the branch.
 - UTF-16 files count as binary. Of one commit at most 3000 files are read (a limit of GitHub).

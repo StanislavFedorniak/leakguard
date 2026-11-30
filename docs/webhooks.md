@@ -1,12 +1,12 @@
 # Webhooks
 
-GitHub reports changes of installations to `POST /api/v1/webhooks/github`. To set it up, see
+GitHub reports changes of installations and pushes to `POST /api/v1/webhooks/github`. To set it up, see
 [github-app.md](github-app.md).
 
 ## A webhook is a signal, not data
 
-Only the event, the action, the installation id and, for a withdrawn authorization, the user id are
-taken from a webhook. The worker then reads the current state from GitHub and stores that. If `G` is
+Only the event, the action, the installation id and, depending on the event, the id of the user or of
+the repository are taken from a webhook. The worker then reads the current state from GitHub and stores that. If `G` is
 the state on GitHub, processing any event about an installation is `f(s) = G`, whatever the state `s`
 was. Therefore
 
@@ -19,8 +19,12 @@ was. Therefore
 | --------------------------- | --------------------------------------------------------------------- |
 | `installation`              | Queues a synchronization of the installation                          |
 | `installation_repositories` | The same                                                              |
+| `push`                      | Queues a scan of the repository if the default branch has changed     |
 | `github_app_authorization`  | `revoked`: forgets the access of the user and ends all their sessions |
 | anything else, e.g. `ping`  | Nothing; the delivery is stored as `skipped`                          |
+
+The branch in a `push` only decides whether the delivery is `skipped`. What has been pushed is found
+out by comparing the repository with its last scan, see [scanning.md](scanning.md).
 
 ## Sequence
 
@@ -105,7 +109,7 @@ The worker does not receive the webhook secret, and the API does not receive the
 
 ## Limitations
 
-- Nothing is known about events between a lost webhook and the nightly reconciliation.
+- Nothing is known about events between a lost webhook and the nightly reconciliation, or the next push.
 - A webhook that failed five times is not repeated automatically. The nightly reconciliation covers
   installations. For a withdrawn authorization the access is already removed by then, but a session
   may live until it expires, at most 8 hours.
@@ -115,5 +119,7 @@ The worker does not receive the webhook secret, and the API does not receive the
   suspension ends, that user has to refresh the access.
 - A database belongs to one GitHub App. With the credentials of another valid app all installations
   look deleted, and the nightly reconciliation would hide them.
+- The payload of a push may be larger than 5 MB (thousands of commits or files) and is then refused.
+  The next push or the nightly reconciliation makes up for it.
 - Events about members, teams and renamed repositories are not received; the app asks for no
   permissions for them.

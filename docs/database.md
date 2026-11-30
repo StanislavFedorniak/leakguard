@@ -223,6 +223,7 @@ custom rules.
 | `ck_custom_rule_*`                   | Confidence in [0, 1], pattern not blank                                  |
 | `ck_notification_target`             | A notification refers to the finding or the scan its type requires       |
 | `uq_scan_active_full`                | One queued or running full scan per repository; pushes are not limited   |
+| `uq_scan_running`                    | One running scan of any type per repository                              |
 | `uq_finding_occurrence_head/history` | One occurrence per position, see above                                   |
 | `uq_ignore_path_*`                   | No duplicate patterns in a scope (NULLs are distinct, hence two indexes) |
 
