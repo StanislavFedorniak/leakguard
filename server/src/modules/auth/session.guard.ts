@@ -19,13 +19,18 @@ export const Public = () => SetMetadata(IS_PUBLIC, true);
 /** Sessions of authenticated requests; a WeakMap keeps the Express types untouched. */
 const sessions = new WeakMap<Request, Session>();
 
-export const CurrentSession = createParamDecorator((_: unknown, context: ExecutionContext) => {
+/** For guards that run after `SessionGuard`. */
+export function sessionOf(context: ExecutionContext): Session {
   const session = sessions.get(context.switchToHttp().getRequest<Request>());
   if (!session) {
     throw new UnauthorizedException();
   }
   return session;
-});
+}
+
+export const CurrentSession = createParamDecorator((_: unknown, context: ExecutionContext) =>
+  sessionOf(context),
+);
 
 /** Registered globally, so a new endpoint is closed unless it is explicitly public. */
 @Injectable()

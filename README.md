@@ -118,7 +118,8 @@ Register a GitHub App and fill in its credentials before starting the API and th
 address: [docs/auth.md](docs/auth.md). Who sees which repositories, and how roles are determined:
 [docs/access.md](docs/access.md). How changes on GitHub reach LeakGuard:
 [docs/webhooks.md](docs/webhooks.md). How repositories are scanned:
-[docs/scanning.md](docs/scanning.md).
+[docs/scanning.md](docs/scanning.md). How results are read, ranked and decided about:
+[docs/findings.md](docs/findings.md).
 
 > On Windows use Node.js 24.22.3 or a later 24.x. Version 24.15.0 crashes at random (exit code
 > 0xC0000409) even in a plain `node:http` server; 24.22.3 does not. The versions in between were not
