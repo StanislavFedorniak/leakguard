@@ -47,7 +47,7 @@ export class SessionStore {
     );
   }
 
-  /** Signs the user out everywhere, e.g. when access to an installation is withdrawn. */
+  /** Signs the user out everywhere, e.g. when they withdraw the authorization on GitHub. */
   async revokeAll(userId: string): Promise<void> {
     await this.run(async () => {
       const sids = await this.redis.zrange(userKey(userId), 0, '-1');

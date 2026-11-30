@@ -16,6 +16,7 @@ import { requireTestDatabaseUrl } from '../database/helpers.js';
 
 export const APP_URL = 'http://app.test';
 export const JWT_SECRET = 'fake-jwt-secret-'.repeat(3);
+export const WEBHOOK_SECRET = 'fake-webhook-secret-'.repeat(2);
 
 /** Behaves like GitHub: a code works once and only with the verifier of its challenge. */
 export class FakeGitHub implements GitHubOAuthClient, GitHubUserClient {
@@ -76,6 +77,7 @@ export async function createTestApp(): Promise<TestApp> {
     GITHUB_APP_CLIENT_ID: 'fake-client-id',
     GITHUB_APP_CLIENT_SECRET: 'fake-client-secret',
     GITHUB_APP_SLUG: 'fake-app',
+    GITHUB_WEBHOOK_SECRET: WEBHOOK_SECRET,
     JWT_SECRET,
     TRUSTED_PROXY_HOPS: '1',
   });

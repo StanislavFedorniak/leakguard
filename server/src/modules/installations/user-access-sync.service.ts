@@ -30,20 +30,15 @@ export class UserAccessSyncService {
     // Read everything first: a failure in the middle must not leave a partial update,
     // and a transaction must not stay open while GitHub answers.
     const reported = await this.github.fetchAccess(accessToken);
-    const installationIds = await this.save(user, reported);
+    await this.save(user, reported);
 
     // Only the worker can see the complete list of repositories.
     const active = reported.filter(({ installation }) => !installation.suspendedAt);
-    await this.queue.add(
-      active.flatMap(({ installation }) => installationIds.get(installation.githubId) ?? []),
-    );
+    await this.queue.add(active.map(({ installation }) => installation.githubId));
   }
 
-  private save(
-    user: User,
-    reported: readonly GitHubInstallationAccess[],
-  ): Promise<Map<string, string>> {
-    return this.dataSource.transaction(async (manager) => {
+  private async save(user: User, reported: readonly GitHubInstallationAccess[]): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
       // Two parallel sign-ins of one user would otherwise insert the same access twice.
       await manager.query(`SELECT 1 FROM app_user WHERE id = $1 FOR UPDATE`, [user.id]);
       const ids = await this.store.upsertInstallations(
@@ -74,7 +69,6 @@ export class UserAccessSyncService {
         memberships.map(({ installationId }) => installationId),
         { mayRaise: false },
       );
-      return ids;
     });
   }
 

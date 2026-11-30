@@ -43,13 +43,15 @@ The GitHub token exists only in memory while the callback runs. What happens wit
 
 ## Checking a request
 
-1. `OriginGuard`: a request that changes state must have `Origin` equal to `APP_URL`.
+1. `OriginGuard`: a request that changes state must have `Origin` equal to `APP_URL`. The only
+   exception is the webhook endpoint, which uses no cookies and checks a signature instead.
 2. `SessionGuard`, registered globally: verifies the JWT (HS256, issuer, expiry), then looks up `sid`
    in Redis and compares the user id. Endpoints are closed unless marked `@Public()`.
 
 A JWT alone cannot be withdrawn before it expires. The Redis record makes sign-out and
 `SessionStore.revokeAll` effective at once, at the price of one Redis read per request. If Redis is
-down the API answers 503: it fails closed. The API uses its own Redis client with short timeouts,
+down the API answers 503: it fails closed. When a user withdraws the authorization on GitHub, the
+worker calls `revokeAll`, see [webhooks.md](webhooks.md). The API uses its own Redis client with short timeouts,
 because the BullMQ client waits for a reconnection indefinitely.
 
 ## Threats
@@ -74,7 +76,7 @@ a fake GitHub. The exchange with the real GitHub is covered by unit tests with a
 
 ## Limitations
 
-- Profile and access changes on GitHub are noticed at the next sign-in, at most 8 hours later.
+- Profile and access changes of a user are noticed at the next sign-in, at most 8 hours later.
 - The rate limiter keeps its counters in memory, so each API instance counts separately.
 - A guest sees one 401 of `/auth/me` in the browser console: that is how the client learns that
   nobody is signed in.

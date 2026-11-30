@@ -23,6 +23,30 @@ export interface GitHubInstallationAccess {
   readonly repositories: readonly (GitHubRepository & { readonly isAdmin: boolean })[];
 }
 
+interface InstallationPayload {
+  id: number | bigint;
+  account: object | null;
+  suspended_at: string | null;
+}
+
+/** Returns null for accounts that are neither users nor organizations (enterprises). */
+export function toGitHubInstallation(data: InstallationPayload): GitHubInstallation | null {
+  const account: { id?: unknown; login?: unknown; type?: unknown } = data.account ?? {};
+  if (typeof account.id !== 'number' || typeof account.login !== 'string') {
+    return null;
+  }
+  if (account.type !== 'User' && account.type !== 'Organization') {
+    return null;
+  }
+  return {
+    githubId: String(data.id),
+    accountId: String(account.id),
+    accountLogin: account.login,
+    accountType: account.type === 'User' ? 'user' : 'organization',
+    suspendedAt: data.suspended_at ? new Date(data.suspended_at) : null,
+  };
+}
+
 interface RepositoryPayload {
   id: number | bigint;
   full_name: string;

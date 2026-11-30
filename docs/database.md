@@ -43,6 +43,7 @@ erDiagram
         account_type account_type
         timestamptz suspended_at
         timestamptz repositories_synced_at
+        timestamptz deleted_at
     }
     installation_member {
         uuid installation_id FK
@@ -151,29 +152,30 @@ erDiagram
         varchar action
         bigint installation_github_id
         bigint repository_github_id
+        bigint user_github_id
         webhook_status status
     }
 ```
 
 ## Tables
 
-| Table                   | Purpose                                                                               |
-| ----------------------- | ------------------------------------------------------------------------------------- |
-| `app_user`              | GitHub user who signed in (`user` is a reserved word)                                 |
-| `installation`          | GitHub App installation on a user or an organization; acts as a team                  |
-| `installation_member`   | Membership with a role: `owner` or `member`                                           |
-| `repository`            | Repository the installation grants access to; `removed_at` is set when it is revoked  |
-| `repository_access`     | What GitHub last reported about a user and a repository, see [access.md](access.md)   |
-| `scan`                  | One run: type, status, counters, timing; the duration is derived from the timestamps  |
-| `scanned_commit`        | Commits whose diff was already scanned, so retries do not repeat the work             |
-| `finding`               | One problem in a repository: a secret, a committed sensitive file, a `.gitignore` gap |
-| `finding_occurrence`    | Place where a finding was seen                                                        |
-| `finding_status_change` | Audit trail of the finding life cycle                                                 |
-| `custom_rule`           | User-defined regular expressions                                                      |
-| `rule_override`         | Built-in rules switched on or off by an installation                                  |
-| `ignore_path`           | Paths to skip, for an installation or a single repository                             |
-| `notification`          | In-app notifications                                                                  |
-| `webhook_delivery`      | Received webhooks, for idempotency                                                    |
+| Table                   | Purpose                                                                                                  |
+| ----------------------- | -------------------------------------------------------------------------------------------------------- |
+| `app_user`              | GitHub user who signed in (`user` is a reserved word)                                                    |
+| `installation`          | GitHub App installation on a user or an organization; acts as a team. `deleted_at`: erased after 30 days |
+| `installation_member`   | Membership with a role: `owner` or `member`                                                              |
+| `repository`            | Repository the installation grants access to; `removed_at` is set when it is revoked                     |
+| `repository_access`     | What GitHub last reported about a user and a repository, see [access.md](access.md)                      |
+| `scan`                  | One run: type, status, counters, timing; the duration is derived from the timestamps                     |
+| `scanned_commit`        | Commits whose diff was already scanned, so retries do not repeat the work                                |
+| `finding`               | One problem in a repository: a secret, a committed sensitive file, a `.gitignore` gap                    |
+| `finding_occurrence`    | Place where a finding was seen                                                                           |
+| `finding_status_change` | Audit trail of the finding life cycle                                                                    |
+| `custom_rule`           | User-defined regular expressions                                                                         |
+| `rule_override`         | Built-in rules switched on or off by an installation                                                     |
+| `ignore_path`           | Paths to skip, for an installation or a single repository                                                |
+| `notification`          | In-app notifications                                                                                     |
+| `webhook_delivery`      | Received webhooks, for idempotency and as an outbox, see [webhooks.md](webhooks.md)                      |
 
 ## Design decisions
 
@@ -237,7 +239,8 @@ puts `critical` first. The values come from `packages/shared`.
 
 **Indexes.** Every foreign key has an index, which a test verifies. `finding` has
 `(repository_id, status, severity)` for the filtered list, `scan` and `notification` have
-`(…, created_at)` for recent items, and a partial index serves the unread counter.
+`(…, created_at)` for recent items, and partial indexes serve the unread counter and the
+webhooks waiting to be processed.
 
 ## What is never stored
 

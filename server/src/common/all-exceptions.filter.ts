@@ -1,3 +1,4 @@
+import { STATUS_CODES } from 'node:http';
 import {
   type ArgumentsHost,
   Catch,
@@ -25,6 +26,15 @@ function toBody(exception: HttpException): ErrorBody {
     : { statusCode, message: typeof raw === 'string' ? raw : exception.message };
 }
 
+/** Errors of Express middleware, e.g. a body that is too large. */
+function clientErrorStatus(exception: unknown): number | null {
+  if (!(exception instanceof Error) || !('expose' in exception) || !('status' in exception)) {
+    return null;
+  }
+  const { status } = exception;
+  return typeof status === 'number' && status >= 400 && status < 500 ? status : null;
+}
+
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger(AllExceptionsFilter.name);
@@ -36,6 +46,14 @@ export class AllExceptionsFilter implements ExceptionFilter {
     }
     if (exception instanceof HttpException) {
       res.status(exception.getStatus()).json(toBody(exception));
+      return;
+    }
+    const status = clientErrorStatus(exception);
+    if (status !== null) {
+      // The message of the error may quote the body.
+      res
+        .status(status)
+        .json({ statusCode: status, message: STATUS_CODES[status] ?? 'Bad request' });
       return;
     }
     // Only the stack: database errors carry query parameters in their properties.

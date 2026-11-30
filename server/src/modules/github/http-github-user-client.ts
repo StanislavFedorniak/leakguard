@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { Octokit } from '@octokit/core';
 import {
-  type GitHubInstallation,
   type GitHubInstallationAccess,
+  toGitHubInstallation,
   toGitHubRepository,
 } from './github-types.js';
 import { GitHubAccessError, type GitHubUserClient } from './github-user-client.js';
@@ -20,28 +20,6 @@ async function requestInstallations(octokit: Octokit, page: number, signal: Abor
     request: { signal },
   });
   return data;
-}
-
-type InstallationPayload = Awaited<
-  ReturnType<typeof requestInstallations>
->['installations'][number];
-
-/** Returns null for accounts that are neither users nor organizations (enterprises). */
-function toInstallation(data: InstallationPayload): GitHubInstallation | null {
-  const { account } = data;
-  if (!account || !('login' in account)) {
-    return null;
-  }
-  if (account.type !== 'User' && account.type !== 'Organization') {
-    return null;
-  }
-  return {
-    githubId: String(data.id),
-    accountId: String(account.id),
-    accountLogin: account.login,
-    accountType: account.type === 'User' ? 'user' : 'organization',
-    suspendedAt: data.suspended_at ? new Date(data.suspended_at) : null,
-  };
 }
 
 @Injectable()
@@ -66,7 +44,7 @@ export class HttpGitHubUserClient implements GitHubUserClient {
     );
     const result: GitHubInstallationAccess[] = [];
     for (const item of items) {
-      const installation = toInstallation(item);
+      const installation = toGitHubInstallation(item);
       if (installation) {
         const repositories = installation.suspendedAt
           ? []

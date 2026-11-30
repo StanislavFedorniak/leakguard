@@ -5,7 +5,12 @@ import { Octokit } from '@octokit/core';
 import { RequestError } from '@octokit/request-error';
 import { decodePrivateKey, type WorkerEnvironmentVariables } from '../../config/env.validation.js';
 import { type GitHubAppClient, GitHubAppError } from './github-app-client.js';
-import { type GitHubRepository, toGitHubRepository } from './github-types.js';
+import {
+  type GitHubInstallation,
+  type GitHubRepository,
+  toGitHubInstallation,
+  toGitHubRepository,
+} from './github-types.js';
 import { fetchAllPages, PAGE_SIZE } from './paginate.js';
 
 const TIMEOUT_MS = 10_000;
@@ -30,7 +35,8 @@ function retryTime(headers: ResponseHeaders): Date {
   return new Date(reset > now ? reset : now + DEFAULT_WAIT_MS);
 }
 
-function toAppError(error: unknown): GitHubAppError {
+/** `gone`: the statuses that mean the installation cannot be used any more. */
+function toAppError(error: unknown, gone: readonly number[] = []): GitHubAppError {
   if (error instanceof GitHubAppError) {
     return error;
   }
@@ -45,9 +51,7 @@ function toAppError(error: unknown): GitHubAppError {
   if (limited) {
     return new GitHubAppError('rate_limited', retryTime(headers));
   }
-  // 404: deleted, 403: suspended.
-  const gone = error.status === 404 || error.status === 403;
-  return new GitHubAppError(gone ? 'unavailable' : 'failed');
+  return new GitHubAppError(gone.includes(error.status) ? 'unavailable' : 'failed');
 }
 
 @Injectable()
@@ -67,11 +71,67 @@ export class HttpGitHubAppClient implements GitHubAppClient {
     });
   }
 
+  async findInstallation(installationGithubId: string): Promise<GitHubInstallation | null> {
+    try {
+      const octokit = await this.asApp();
+      const { data } = await octokit.request('GET /app/installations/{installation_id}', {
+        installation_id: Number(installationGithubId),
+      });
+      const installation = toGitHubInstallation(data);
+      if (!installation) {
+        // An enterprise account: not supported, but it does exist.
+        throw new GitHubAppError('unavailable');
+      }
+      return installation;
+    } catch (error) {
+      if (error instanceof RequestError && error.status === 404) {
+        await this.confirmAppExists();
+        return null;
+      }
+      throw toAppError(error);
+    }
+  }
+
+  /**
+   * GitHub may also answer 404 when it does not know the app itself, e.g. after a mistake in the
+   * configuration. That must not look as if every installation had been deleted.
+   */
+  private async confirmAppExists(): Promise<void> {
+    try {
+      const octokit = await this.asApp();
+      await octokit.request('GET /app');
+    } catch (error) {
+      throw toAppError(error);
+    }
+  }
+
+  async listInstallationIds(): Promise<string[]> {
+    try {
+      const octokit = await this.asApp();
+      const { items } = await fetchAllPages(
+        async (page) => {
+          const { data } = await octokit.request('GET /app/installations', {
+            per_page: PAGE_SIZE,
+            page,
+          });
+          // This endpoint has no total.
+          return { total: 0, items: data };
+        },
+        (item) => String(item.id),
+        MAX_PAGES,
+      );
+      return items.map(({ id }) => String(id));
+    } catch (error) {
+      throw toAppError(error);
+    }
+  }
+
   async listAllRepositories(installationGithubId: string): Promise<GitHubRepository[]> {
     try {
       return await this.load(installationGithubId);
     } catch (error) {
-      throw toAppError(error);
+      // 404: deleted, 403: suspended.
+      throw toAppError(error, [403, 404]);
     }
   }
 
@@ -82,11 +142,7 @@ export class HttpGitHubAppClient implements GitHubAppClient {
       // The list needs no access to file contents.
       permissions: { metadata: 'read' },
     });
-    const octokit = new Octokit({
-      auth: token,
-      userAgent: 'leakguard',
-      request: { fetch: fetchWithTimeout },
-    });
+    const octokit = this.withToken(token);
     const { items, complete } = await fetchAllPages(
       async (page) => {
         const { data } = await octokit.request('GET /installation/repositories', {
@@ -102,5 +158,18 @@ export class HttpGitHubAppClient implements GitHubAppClient {
       throw new GitHubAppError('incomplete');
     }
     return items.map(toGitHubRepository);
+  }
+
+  private async asApp(): Promise<Octokit> {
+    const { token } = await this.auth({ type: 'app' });
+    return this.withToken(token);
+  }
+
+  private withToken(token: string): Octokit {
+    return new Octokit({
+      auth: token,
+      userAgent: 'leakguard',
+      request: { fetch: fetchWithTimeout },
+    });
   }
 }

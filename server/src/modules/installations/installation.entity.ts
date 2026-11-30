@@ -20,4 +20,11 @@ export class Installation extends MutableEntity {
   /** When the worker last received the complete list of repositories. */
   @Column({ type: 'timestamptz', nullable: true })
   repositoriesSyncedAt: Date | null;
+
+  /**
+   * Set when the app was uninstalled. Nobody sees the data any more, and it is erased after the
+   * retention period. Until then it returns with the repositories if the app is installed again.
+   */
+  @Column({ type: 'timestamptz', nullable: true })
+  deletedAt: Date | null;
 }

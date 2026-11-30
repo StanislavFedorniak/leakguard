@@ -196,3 +196,120 @@ describe('listAllRepositories', () => {
     expect(error).not.toHaveProperty('cause');
   });
 });
+
+/** Answers requests made as the app itself, by path. */
+function stubApp(answers: Record<string, (page: number) => Response>) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn<typeof fetch>(async (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : String(input));
+      calls.push({
+        path: url.pathname,
+        authorization: new Headers(init?.headers).get('authorization') ?? '',
+        body: undefined,
+        hasDeadline: init?.signal instanceof AbortSignal,
+      });
+      const answer = answers[url.pathname];
+      if (!answer) {
+        throw new Error(`Unexpected request: ${url.pathname}`);
+      }
+      return answer(Number(url.searchParams.get('page')));
+    }),
+  );
+}
+
+const status = (code: number, headers: Record<string, string> = {}) =>
+  Response.json({ message: TOKEN }, { status: code, headers });
+
+function installation(id: number, overrides: object = {}) {
+  return {
+    id,
+    account: { id: 42, login: 'octo-org', type: 'Organization' },
+    suspended_at: null,
+    ...overrides,
+  };
+}
+
+function installations(first: number, count: number) {
+  return Array.from({ length: count }, (_, i) => installation(first + i));
+}
+
+describe('findInstallation', () => {
+  it('reads the installation as the app', async () => {
+    stubApp({
+      '/app/installations/7': () =>
+        Response.json(installation(7, { suspended_at: '2026-11-29T10:00:00Z' })),
+    });
+
+    await expect(client.findInstallation('7')).resolves.toEqual({
+      githubId: '7',
+      accountId: '42',
+      accountLogin: 'octo-org',
+      accountType: 'organization',
+      suspendedAt: new Date('2026-11-29T10:00:00Z'),
+    });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.authorization).toMatch(/^bearer [^.]+\.[^.]+\.[^.]+$/i);
+    expect(calls[0]?.hasDeadline).toBe(true);
+  });
+
+  it('returns null when it is gone and GitHub still knows the app', async () => {
+    stubApp({
+      '/app/installations/7': () => status(404),
+      '/app': () => Response.json({ id: 1 }),
+    });
+
+    await expect(client.findInstallation('7')).resolves.toBeNull();
+  });
+
+  it.each([401, 403, 404, 500])(
+    'does not take 404 for a deletion when the app itself gets %i',
+    async (code) => {
+      stubApp({ '/app/installations/7': () => status(404), '/app': () => status(code) });
+
+      await expect(client.findInstallation('7')).rejects.toMatchObject({ reason: 'failed' });
+    },
+  );
+
+  it.each([401, 403, 500])('fails, so that it is retried, after %i', async (code) => {
+    stubApp({ '/app/installations/7': () => status(code) });
+
+    await expect(client.findInstallation('7')).rejects.toMatchObject({ reason: 'failed' });
+  });
+
+  it('reports the rate limit', async () => {
+    stubApp({ '/app/installations/7': () => status(403, { 'retry-after': '60' }) });
+
+    await expect(client.findInstallation('7')).rejects.toMatchObject({ reason: 'rate_limited' });
+  });
+
+  it.each([
+    ['an enterprise', { id: 1, slug: 'corp' }],
+    ['a missing account', null],
+  ])('does not support %s, but does not call it deleted', async (_case, account) => {
+    stubApp({ '/app/installations/7': () => Response.json(installation(7, { account })) });
+
+    await expect(client.findInstallation('7')).rejects.toMatchObject({ reason: 'unavailable' });
+  });
+});
+
+describe('listInstallationIds', () => {
+  it('reads all pages', async () => {
+    stubApp({
+      '/app/installations': (number) =>
+        Response.json(number === 1 ? installations(1, 100) : installations(101, 20)),
+    });
+
+    const ids = await client.listInstallationIds();
+
+    expect(ids).toHaveLength(120);
+    expect(ids.at(-1)).toBe('120');
+    expect(calls).toHaveLength(2);
+  });
+
+  it.each([401, 403, 404, 500])('fails after %i', async (code) => {
+    stubApp({ '/app/installations': () => status(code) });
+
+    await expect(client.listInstallationIds()).rejects.toMatchObject({ reason: 'failed' });
+  });
+});
