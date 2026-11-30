@@ -14,14 +14,22 @@ export class RepositoryAccessService {
 
   /** Query over the visible repositories, alias `repository`. Every read starts from it. */
   visibleTo(userId: string): SelectQueryBuilder<RepositoryEntity> {
-    return this.repositories
-      .createQueryBuilder('repository')
-      .innerJoin(
-        RepositoryAccess,
-        'access',
-        'access.repositoryId = repository.id AND access.userId = :accessUserId',
-        { accessUserId: userId },
-      )
-      .where('repository.removedAt IS NULL');
+    return (
+      this.repositories
+        .createQueryBuilder('repository')
+        .innerJoin(
+          RepositoryAccess,
+          'access',
+          'access.repositoryId = repository.id AND access.userId = :accessUserId',
+          { accessUserId: userId },
+        )
+        // A resumed installation shows its repositories again, so their access rows are kept.
+        .innerJoin(
+          'repository.installation',
+          'installation',
+          'installation.suspendedAt IS NULL AND installation.deletedAt IS NULL',
+        )
+        .where('repository.removedAt IS NULL')
+    );
   }
 }

@@ -1,10 +1,16 @@
-import type { GitHubRepository } from './github-types.js';
+import type { GitHubInstallation, GitHubRepository } from './github-types.js';
 
 /** Injection token of `GitHubAppClient`. Available only in the worker. */
 export const GITHUB_APP_CLIENT = Symbol('GITHUB_APP_CLIENT');
 
 /** Acts as the GitHub App itself. */
 export interface GitHubAppClient {
+  /** Returns null only when GitHub says that the installation does not exist. */
+  findInstallation(installationGithubId: string): Promise<GitHubInstallation | null>;
+
+  /** Ids of all installations of the app. */
+  listInstallationIds(): Promise<string[]>;
+
   /** The complete list, or an error: a partial list would hide repositories and grant roles. */
   listAllRepositories(installationGithubId: string): Promise<GitHubRepository[]>;
 }

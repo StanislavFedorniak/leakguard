@@ -25,12 +25,9 @@ const validApiEnv = {
   GITHUB_APP_CLIENT_ID: 'fake-client-id',
   GITHUB_APP_CLIENT_SECRET: 'fake-client-secret',
   GITHUB_APP_SLUG: 'fake-app',
+  GITHUB_WEBHOOK_SECRET: 'fake-webhook-secret-'.repeat(2),
   JWT_SECRET: 'fake-jwt-secret-'.repeat(3),
 };
-
-function validateShortSecret() {
-  return validateApiEnv({ ...validApiEnv, JWT_SECRET: 'short-fake' });
-}
 
 describe('validateWorkerEnv', () => {
   it('needs no API secrets, so the worker can run without them', () => {
@@ -99,15 +96,21 @@ describe('validateApiEnv', () => {
     'GITHUB_APP_CLIENT_ID',
     'GITHUB_APP_CLIENT_SECRET',
     'GITHUB_APP_SLUG',
+    'GITHUB_WEBHOOK_SECRET',
     'JWT_SECRET',
   ])('requires %s', (name) => {
     expect(() => validateApiEnv({ ...validApiEnv, [name]: undefined })).toThrow(name);
   });
 
-  it('rejects a short JWT_SECRET without printing it', () => {
-    expect(validateShortSecret).toThrow(/JWT_SECRET/);
-    expect(validateShortSecret).toThrow(expect.not.stringContaining('short-fake'));
-  });
+  it.each(['JWT_SECRET', 'GITHUB_WEBHOOK_SECRET'])(
+    'rejects a short %s without printing it',
+    (name) => {
+      const validate = () => validateApiEnv({ ...validApiEnv, [name]: 'short-fake' });
+
+      expect(validate).toThrow(name);
+      expect(validate).toThrow(expect.not.stringContaining('short-fake'));
+    },
+  );
 
   it.each(['http://localhost:5173/', 'https://example.com/app', 'example.com', 'ftp://host'])(
     'rejects APP_URL %s, which is not an origin',

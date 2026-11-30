@@ -14,8 +14,8 @@ import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { LoginAttemptStore } from './login-attempt-store.js';
 import { OriginGuard } from './origin.guard.js';
-import { SessionStore } from './session-store.js';
 import { SessionGuard } from './session.guard.js';
+import { SessionsModule } from './sessions.module.js';
 
 @Module({
   imports: [
@@ -23,6 +23,7 @@ import { SessionGuard } from './session.guard.js';
     UsersModule,
     UserAccessSyncModule,
     RequestRedisModule,
+    SessionsModule,
     // Applied only where ThrottlerGuard is used: the sign-in endpoints.
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 20 }]),
     JwtModule.registerAsync({
@@ -40,10 +41,8 @@ import { SessionGuard } from './session.guard.js';
     AuthCookies,
     AuthService,
     LoginAttemptStore,
-    SessionStore,
     { provide: APP_GUARD, useClass: OriginGuard },
     { provide: APP_GUARD, useClass: SessionGuard },
   ],
-  exports: [SessionStore],
 })
 export class AuthModule {}

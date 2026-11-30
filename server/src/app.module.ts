@@ -6,6 +6,7 @@ import { AuthModule } from './modules/auth/auth.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { InstallationsModule } from './modules/installations/installations.module.js';
 import { RepositoriesModule } from './modules/repositories/repositories.module.js';
+import { WebhooksModule } from './modules/webhooks/webhooks.module.js';
 
 /** Root module of the HTTP API process. */
 @Module({
@@ -16,6 +17,7 @@ import { RepositoriesModule } from './modules/repositories/repositories.module.j
     HealthModule,
     InstallationsModule,
     RepositoriesModule,
+    WebhooksModule,
   ],
 })
 export class AppModule {}

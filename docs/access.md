@@ -7,7 +7,7 @@ enough: it would expose the findings of private repositories the member cannot o
 
 - `R(i)`: active repositories of installation `i`.
 - `Access(u) = { r | GitHub reports that u can access r }`, stored in `repository_access`.
-- `Visible(u) = { r ∈ Access(u) | r is active }`.
+- `Visible(u) = { r ∈ Access(u) | r is active, its installation is neither suspended nor deleted }`.
 - Personal account: `owner(u, i) ⇔ accountId(i) = githubId(u)`.
 - Organization: `owner(u, i) ⇔ R(i) ≠ ∅ ∧ ∀ r ∈ R(i): admin(u, r)`.
 
@@ -38,9 +38,10 @@ sequenceDiagram
         API->>DB: replace access and memberships of the user
         API->>DB: lower roles that no longer hold
     end
-    API->>Queue: sync-installation (installation id)
+    API->>Queue: installation-sync (GitHub id of the installation)
     API-->>User: session, redirect to the repositories
     Queue->>Worker: job
+    Worker->>GitHub: GET /app/installations/:id
     Worker->>GitHub: installation token, GET /installation/repositories
     GitHub-->>Worker: complete list
     rect rgb(235, 245, 240)
@@ -55,8 +56,9 @@ sequenceDiagram
 - Rows are locked in the order of their GitHub id, so parallel synchronizations do not deadlock.
 - Jobs are deduplicated by installation. A request that arrives while a job runs starts one more,
   because the running job may have read the list before the change.
-- A rate limit postpones the job until GitHub allows requests again. A deleted or suspended
-  installation is not retried.
+- A rate limit postpones the job until GitHub allows requests again. An installation whose
+  repositories GitHub refuses to list is not retried.
+- The same job runs after a webhook and every night, see [webhooks.md](webhooks.md).
 
 ## Role in an organization
 
@@ -90,7 +92,7 @@ access always comes from GitHub with the token of the user. "Refresh access" lea
 | ---------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------- |
 | Reading a repository of a colleague            | Every query starts from `RepositoryAccessService.visibleTo` | list, search and filter by a foreign installation |
 | Forged `installation_id`                       | Not read                                                    | a sign-in with a foreign id                       |
-| Access kept after GitHub withdrew it           | Access is replaced at every sign-in                         | withdrawn repository, withdrawn installation      |
+| Access kept after GitHub withdrew it           | Replaced at every sign-in; webhooks hide an installation    | withdrawn repository and installation, suspension |
 | Partly read answer taken for the truth         | Reading before one transaction; the whole sign-in fails     | failing GitHub, failing write                     |
 | Owner of the visible part becomes owner of all | Only a complete list may raise a role                       | hidden repository, incomplete list                |
 | Personal account taken over by a login rename  | Accounts are compared by the numeric id                     | equal login, different id                         |
@@ -101,7 +103,8 @@ access always comes from GitHub with the token of the user. "Refresh access" lea
 
 ## Limitations
 
-- Rights are as old as the last sign-in, at most 8 hours.
+- Rights of a user are as old as the last sign-in, at most 8 hours. Webhooks report only what happens
+  to the whole installation.
 - A new repository in an organization lowers owners to members until they refresh their access: the
   system does not know yet whether they are its admins.
 - In an organization the role `owner` needs a running worker.

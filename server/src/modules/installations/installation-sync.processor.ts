@@ -15,13 +15,13 @@ export class InstallationSyncProcessor extends WorkerHost {
   }
 
   async process(job: Job<InstallationSyncJob>, token?: string): Promise<void> {
-    const { installationId } = job.data;
+    const { installationGithubId: id } = job.data;
     try {
-      await this.reconciler.reconcile(installationId);
-      this.logger.log(`Installation ${installationId} synchronized`);
+      await this.reconciler.reconcile(id);
+      this.logger.log(`Installation ${id} synchronized`);
     } catch (error) {
       const reason = error instanceof GitHubAppError ? error.reason : 'error';
-      this.logger.warn(`Installation ${installationId} not synchronized: ${reason}`);
+      this.logger.warn(`Installation ${id} not synchronized: ${reason}`);
       if (!(error instanceof GitHubAppError)) {
         throw error;
       }

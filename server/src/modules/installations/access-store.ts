@@ -28,7 +28,7 @@ export class AccessStore {
        ORDER BY t.github_id
        ON CONFLICT (github_id) DO UPDATE SET
          account_login = EXCLUDED.account_login, account_type = EXCLUDED.account_type,
-         suspended_at = EXCLUDED.suspended_at, updated_at = now()
+         suspended_at = EXCLUDED.suspended_at, deleted_at = NULL, updated_at = now()
        RETURNING id, github_id AS "githubId"`,
       [
         installations.map((item) => item.githubId),
@@ -38,6 +38,48 @@ export class AccessStore {
       ],
     );
     return new Map(rows.map((row) => [row.githubId, row.id]));
+  }
+
+  /**
+   * Hides an uninstalled installation from everybody. The findings stay until the retention
+   * period ends. Does nothing for an unknown or an already deleted installation.
+   */
+  async markDeleted(manager: EntityManager, githubId: string): Promise<void> {
+    const [rows]: [StoredRow[], number] = await manager.query(
+      `UPDATE installation
+       SET deleted_at = now(), repositories_synced_at = NULL, updated_at = now()
+       WHERE github_id = $1 AND deleted_at IS NULL
+       RETURNING id, github_id AS "githubId"`,
+      [githubId],
+    );
+    const installationId = rows[0]?.id;
+    if (!installationId) {
+      return;
+    }
+    await this.markRemoved(manager, installationId, []);
+    await manager.query(
+      `DELETE FROM repository_access
+       WHERE repository_id IN (SELECT id FROM repository WHERE installation_id = $1)`,
+      [installationId],
+    );
+    await manager.query(`DELETE FROM installation_member WHERE installation_id = $1`, [
+      installationId,
+    ]);
+  }
+
+  /** Forgets everything a user could access. Returns our id of the user, if known. */
+  async forgetUserAccess(manager: EntityManager, userGithubId: string): Promise<string | null> {
+    const [user]: { id: string }[] = await manager.query(
+      // The same lock as at sign-in, so the two do not interleave.
+      `SELECT id FROM app_user WHERE github_id = $1 FOR UPDATE`,
+      [userGithubId],
+    );
+    if (!user) {
+      return null;
+    }
+    await manager.query(`DELETE FROM repository_access WHERE user_id = $1`, [user.id]);
+    await manager.query(`DELETE FROM installation_member WHERE user_id = $1`, [user.id]);
+    return user.id;
   }
 
   /**

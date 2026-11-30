@@ -1,14 +1,13 @@
-import { setTimeout as delay } from 'node:timers/promises';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable, Logger } from '@nestjs/common';
 import type { Queue } from 'bullmq';
 import { QueueName } from '../../queue/queue.constants.js';
+import { withTimeout } from '../../queue/with-timeout.js';
 
+/** The id of GitHub, because a webhook may be about an installation we have not seen yet. */
 export interface InstallationSyncJob {
-  readonly installationId: string;
+  readonly installationGithubId: string;
 }
-
-const ADD_TIMEOUT_MS = 1_000;
 
 @Injectable()
 export class InstallationSyncQueue {
@@ -18,36 +17,31 @@ export class InstallationSyncQueue {
     @InjectQueue(QueueName.InstallationSync) private readonly queue: Queue<InstallationSyncJob>,
   ) {}
 
-  /**
-   * Requests a reconciliation. Never fails: the sign-in works without it, and the next one
-   * requests it again. The timeout is needed because the BullMQ client waits for Redis forever.
-   */
-  async add(installationIds: readonly string[]): Promise<void> {
-    if (installationIds.length === 0) {
+  /** Requests a reconciliation, or fails. */
+  async addOrThrow(installationGithubIds: readonly string[]): Promise<void> {
+    if (installationGithubIds.length === 0) {
       return;
     }
-    const added = this.queue.addBulk(
-      installationIds.map((installationId) => ({
-        name: 'sync',
-        data: { installationId },
-        opts: {
-          // A request that arrives while a job runs starts one more: the running job
-          // may have read the list before the change.
-          deduplication: { id: installationId, keepLastIfActive: true },
-        },
-      })),
-    );
+    const jobs = installationGithubIds.map((installationGithubId) => ({
+      name: 'sync',
+      data: { installationGithubId },
+      opts: {
+        // A request that arrives while a job runs starts one more: the running job
+        // may have read GitHub before the change.
+        deduplication: { id: installationGithubId, keepLastIfActive: true },
+      },
+    }));
+    await withTimeout(this.queue.addBulk(jobs));
+  }
+
+  /** Never fails: the sign-in works without it, and the next one requests it again. */
+  async add(installationGithubIds: readonly string[]): Promise<void> {
     try {
-      await Promise.race([added, this.timeout()]);
+      await this.addOrThrow(installationGithubIds);
     } catch (error) {
       this.logger.error(
         `Synchronization was not queued: ${error instanceof Error ? error.name : 'unknown'}`,
       );
     }
-  }
-
-  private async timeout(): Promise<never> {
-    await delay(ADD_TIMEOUT_MS, undefined, { ref: false });
-    throw new Error('Timeout');
   }
 }

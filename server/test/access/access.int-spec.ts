@@ -1,13 +1,11 @@
-import { generateKeyPairSync, randomUUID } from 'node:crypto';
+import { randomInt } from 'node:crypto';
 import { getQueueToken } from '@nestjs/bullmq';
-import { Test, type TestingModule } from '@nestjs/testing';
-import type { InstallationList, Page, RepositorySummary } from '@leakguard/shared';
 import type { Queue } from 'bullmq';
 import type { Redis } from 'ioredis';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GitHubAppError, GITHUB_APP_CLIENT } from '../../src/modules/github/github-app-client.js';
+import { GitHubAppError } from '../../src/modules/github/github-app-client.js';
 import type {
   GitHubInstallation,
   GitHubInstallationAccess,
@@ -19,18 +17,25 @@ import { QueueName } from '../../src/queue/queue.constants.js';
 import { REQUEST_REDIS } from '../../src/redis/redis.module.js';
 import { APP_URL, createTestApp, type TestApp } from '../auth/test-app.js';
 import { createEmptyTestDataSource } from '../database/helpers.js';
-
-const API = '/api/v1';
-
-/** Complete lists of repositories, as the app sees them. */
-const appLists = new Map<string, GitHubRepository[] | GitHubAppError>();
+import {
+  admin,
+  API,
+  type Client,
+  installations,
+  names,
+  organization,
+  reader,
+  repo,
+  repositories,
+  roles,
+  signInTo,
+} from '../helpers/access.js';
+import { createTestWorker, type TestWorker } from '../helpers/worker-app.js';
 
 let test: TestApp;
-let worker: TestingModule;
+let worker: TestWorker;
 let db: DataSource;
 let queue: Queue;
-let nextAddress = 1;
-let nextId = 1000;
 
 beforeAll(async () => {
   const dataSource = await createEmptyTestDataSource();
@@ -41,121 +46,37 @@ beforeAll(async () => {
   queue = test.app.get<Queue>(getQueueToken(QueueName.InstallationSync), { strict: false });
   await queue.obliterate({ force: true });
 
-  process.env.GITHUB_APP_PRIVATE_KEY = Buffer.from(
-    generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({
-      type: 'pkcs1',
-      format: 'pem',
-    }),
-  ).toString('base64');
-  const { WorkerModule } = await import('../../src/worker.module.js');
-  // Compiled but not started: the tests decide when the worker runs.
-  worker = await Test.createTestingModule({ imports: [WorkerModule] })
-    .overrideProvider(GITHUB_APP_CLIENT)
-    .useValue({
-      listAllRepositories: (id: string) => {
-        const list = appLists.get(id) ?? new GitHubAppError('unavailable');
-        return Array.isArray(list) ? Promise.resolve(list) : Promise.reject(list);
-      },
-    })
-    .compile();
+  // Not started: the tests decide when the worker runs.
+  worker = await createTestWorker(test);
 });
 
 afterAll(async () => {
-  await worker?.close();
+  await worker?.module.close();
   await test?.app.close();
 });
 
 beforeEach(async () => {
   await db.query('TRUNCATE app_user, installation CASCADE');
-  appLists.clear();
+  worker.github.reset();
   test.github.accessFailing = false;
   test.github.access = [];
 });
 
-function newId(): string {
-  nextId += 1;
-  return String(nextId);
-}
-
-function organization(overrides: Partial<GitHubInstallation> = {}): GitHubInstallation {
-  return {
-    githubId: newId(),
-    accountId: newId(),
-    accountLogin: 'octo-org',
-    accountType: 'organization',
-    suspendedAt: null,
-    ...overrides,
-  };
-}
-
-function repo(name: string, overrides: Partial<GitHubRepository> = {}): GitHubRepository {
-  return {
-    githubId: newId(),
-    fullName: `octo-org/${name}`,
-    defaultBranch: 'main',
-    isPrivate: true,
-    ...overrides,
-  };
-}
-
-const admin = (item: GitHubRepository) => ({ ...item, isAdmin: true });
-const reader = (item: GitHubRepository) => ({ ...item, isAdmin: false });
-
-interface Client {
-  agent: ReturnType<typeof request.agent>;
-  location: string | undefined;
-}
-
-/** Signs in as the user with this GitHub id, who can access exactly `access`. */
-async function signIn(
+const signIn = (
   githubId: string,
   access: GitHubInstallationAccess[],
-  agent = request.agent(test.baseUrl),
-): Promise<Client> {
-  nextAddress += 1;
-  const address = `10.1.${Math.floor(nextAddress / 200)}.${nextAddress % 200}`;
-  test.github.profile = { githubId, login: `user-${githubId}`, avatarUrl: null };
-  test.github.access = access;
-  const start = await agent
-    .get(`${API}/auth/github?installation_id=999&setup_action=install`)
-    .set('X-Forwarded-For', address)
-    .expect(302);
-  const params = new URL(start.headers.location ?? '').searchParams;
-  const callback = await agent
-    .get(`${API}/auth/github/callback`)
-    .set('X-Forwarded-For', address)
-    .query({ code: params.get('code'), state: params.get('state') });
-  return { agent, location: callback.headers.location };
-}
-
-async function repositories({ agent }: Client, query: Record<string, string> = {}) {
-  const response = await agent.get(`${API}/repositories`).query(query).expect(200);
-  return response.body as Page<RepositorySummary>;
-}
-
-async function names(client: Client, query: Record<string, string> = {}): Promise<string[]> {
-  return (await repositories(client, query)).items.map(({ fullName }) => fullName);
-}
-
-async function installations({ agent }: Client): Promise<InstallationList> {
-  return (await agent.get(`${API}/installations`).expect(200)).body as InstallationList;
-}
-
-async function roles(client: Client): Promise<string[]> {
-  return (await installations(client)).items.map(({ role }) => role);
-}
+  agent?: ReturnType<typeof request.agent>,
+) => signInTo(test, githubId, access, agent);
 
 /** Runs the worker for an installation that GitHub lists as `list`. */
 async function reconcile(
   installation: GitHubInstallation,
   list: GitHubRepository[] | GitHubAppError,
 ): Promise<void> {
-  appLists.set(installation.githubId, list);
-  const [row]: { id: string }[] = await db.query(
-    'SELECT id FROM installation WHERE github_id = $1',
-    [installation.githubId],
-  );
-  await worker.get(InstallationReconciler, { strict: false }).reconcile(row?.id ?? randomUUID());
+  worker.github.install(installation, list);
+  await worker.module
+    .get(InstallationReconciler, { strict: false })
+    .reconcile(installation.githubId);
 }
 
 describe('visible repositories', () => {
@@ -555,18 +476,18 @@ describe('sign-in', () => {
   });
 });
 
-function processJob(installationId: string, moveToDelayed = vi.fn()) {
-  const job = { data: { installationId }, moveToDelayed };
-  return worker
+function processJob(installationGithubId: string, moveToDelayed = vi.fn()) {
+  const job = { data: { installationGithubId }, moveToDelayed };
+  return worker.module
     .get(InstallationSyncProcessor, { strict: false })
     .process(job as never, 'lock-token');
 }
 
 async function storedInstallation(list: GitHubAppError): Promise<string> {
   const installation = organization();
-  const client = await signIn('1', [{ installation, repositories: [] }]);
-  appLists.set(installation.githubId, list);
-  return (await installations(client)).items[0]?.id ?? '';
+  await signIn('1', [{ installation, repositories: [] }]);
+  worker.github.install(installation, list);
+  return installation.githubId;
 }
 
 describe('worker', () => {
@@ -581,11 +502,11 @@ describe('worker', () => {
     expect(moveToDelayed).toHaveBeenCalledWith(retryAt.getTime(), 'lock-token');
   });
 
-  it('does not retry for a deleted or an unknown installation', async () => {
+  it('does not retry for an unavailable or an unknown installation', async () => {
     const id = await storedInstallation(new GitHubAppError('unavailable'));
 
     await expect(processJob(id)).resolves.toBeUndefined();
-    await expect(processJob(randomUUID())).resolves.toBeUndefined();
+    await expect(processJob(String(randomInt(1e9, 2e9)))).resolves.toBeUndefined();
   });
 
   it('retries after other failures', async () => {
@@ -598,14 +519,14 @@ describe('worker', () => {
     await queue.obliterate({ force: true });
     const installation = organization();
     const a = repo('a');
-    appLists.set(installation.githubId, [a]);
+    worker.github.install(installation, [a]);
     const access = [{ installation, repositories: [admin(a)] }];
     await signIn('1', access);
     const client = await signIn('1', access);
     // Two sign-ins, one job.
     expect(await queue.getWaitingCount()).toBe(1);
 
-    await worker.init();
+    await worker.module.init();
 
     await vi.waitFor(async () => expect(await roles(client)).toEqual(['owner']), 10_000);
   });

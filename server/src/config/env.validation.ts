@@ -65,6 +65,11 @@ export class ApiEnvironmentVariables extends EnvironmentVariables {
   @Matches(/^[a-z\d]+(-[a-z\d]+)*$/, { message: 'GITHUB_APP_SLUG must be a slug' })
   GITHUB_APP_SLUG: string;
 
+  /** Signs webhooks. Anyone who knows it can forge them. */
+  @IsString()
+  @MinLength(32)
+  GITHUB_WEBHOOK_SECRET: string;
+
   @IsString()
   @MinLength(32)
   JWT_SECRET: string;
