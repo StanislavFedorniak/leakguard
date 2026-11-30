@@ -1,3 +1,6 @@
+import type { RiskFactors } from './risk.js';
+import type { Severity } from './severity.js';
+
 /**
  * What a finding is about: a leaked secret, a committed sensitive file (`.env`)
  * or a missing `.gitignore` entry.
@@ -25,4 +28,77 @@ export type OccurrenceSource = (typeof OCCURRENCE_SOURCES)[number];
  */
 export function canTransition(from: FindingStatus, to: FindingStatus): boolean {
   return (from === 'open') !== (to === 'open');
+}
+
+export const FINDING_SORTS = ['risk', 'newest'] as const;
+
+export type FindingSort = (typeof FINDING_SORTS)[number];
+
+export const FINDING_COMMENT_MAX_LENGTH = 1000;
+
+/** Place of a finding. Links to GitHub are built from it and the name of the repository. */
+export interface FindingLocation {
+  source: OccurrenceSource;
+  commitSha: string;
+  path: string;
+  startLine: number;
+  endLine: number;
+}
+
+/** Item of `GET /api/v1/findings`. The fingerprint never leaves the server. */
+export interface FindingSummary {
+  id: string;
+  repositoryId: string;
+  repositoryFullName: string;
+  kind: FindingKind;
+  ruleId: string;
+  category: string | null;
+  severity: Severity;
+  status: FindingStatus;
+  maskedPreview: string | null;
+  /** In the current state of the branch, not only in its history. */
+  onBranch: boolean;
+  risk: number;
+  /** The strongest place, preferably on the branch. Null when no place is left. */
+  location: FindingLocation | null;
+  occurrenceCount: number;
+  firstSeenAt: string;
+  lastSeenAt: string;
+}
+
+/** Response of `GET /api/v1/findings/:id`. */
+export interface FindingDetails extends FindingSummary {
+  score: number | null;
+  /** Lines to add to `.gitignore`. */
+  suggestions: string[];
+  riskFactors: RiskFactors;
+}
+
+/** Item of `GET /api/v1/findings/:id/occurrences`. */
+export interface FindingOccurrenceItem extends FindingLocation {
+  id: string;
+  startColumn: number;
+  endColumn: number;
+  ruleId: string;
+  score: number | null;
+  severity: Severity;
+}
+
+/** Item of `GET /api/v1/findings/:id/status-changes`. */
+export interface FindingStatusChangeItem {
+  id: string;
+  from: FindingStatus;
+  to: FindingStatus;
+  /** Null: the system, or a user who was deleted. */
+  changedBy: { login: string; avatarUrl: string | null } | null;
+  comment: string | null;
+  createdAt: string;
+}
+
+/** Body of `POST /api/v1/findings/:id/status-changes`. */
+export interface ChangeFindingStatus {
+  /** The status the user saw. The change is refused if it is not the current one. */
+  from: FindingStatus;
+  to: FindingStatus;
+  comment?: string;
 }

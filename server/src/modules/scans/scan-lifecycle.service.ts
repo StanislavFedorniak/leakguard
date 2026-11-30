@@ -1,8 +1,6 @@
+import type { ScanErrorCode } from '@leakguard/shared';
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-
-/** A code, not a message: messages may quote file contents. */
-export type ScanErrorCode = 'repository_unavailable' | 'github_error' | 'internal_error';
 
 /** What the worker needs to know about the repository of a scan. */
 export interface ScanTarget {

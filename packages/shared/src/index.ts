@@ -6,5 +6,6 @@ export * from './installation.js';
 export * from './notification.js';
 export * from './pagination.js';
 export * from './repository.js';
+export * from './risk.js';
 export * from './scan.js';
 export * from './severity.js';
