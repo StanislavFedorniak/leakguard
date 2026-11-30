@@ -20,7 +20,7 @@ export function ScanPage() {
   const { scanId = '' } = useParams();
   const { data: scan, error } = useScan(scanId);
   const { data: repository } = useRepository(scan?.repositoryId);
-  useRefreshWhenDone(scan?.repositoryId, scan ? isActive(scan) : false);
+  useRefreshWhenDone(scan?.repositoryId, [scan]);
 
   if (!scan) {
     return error ? (

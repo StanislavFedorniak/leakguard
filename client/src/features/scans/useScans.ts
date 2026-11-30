@@ -1,8 +1,9 @@
+import type { ScanSummary } from '@leakguard/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef } from 'react';
 import { ApiError } from '@/api/http';
 import { fetchScan, fetchScans, startScan } from '@/api/scans';
-import { pollInterval } from '@/lib/poll-delay';
+import { activeScanIds, pollInterval } from '@/lib/poll-delay';
 
 const PAGE_SIZE = 10;
 
@@ -39,19 +40,25 @@ function useRefreshResults(repositoryId: string | undefined) {
 }
 
 /**
- * Refreshes the results once the last active scan is done. The repository cannot do it itself: it
- * knows only its latest full scan, while a push scan changes the risk as well.
+ * Refreshes the results as soon as any answer reports the end of a scan. Each query asks at its own
+ * pace, and the repository knows only its latest full scan, while a push scan changes the risk too.
  */
-export function useRefreshWhenDone(repositoryId: string | undefined, isAnyActive: boolean) {
+export function useRefreshWhenDone(
+  repositoryId: string | undefined,
+  scans: readonly (ScanSummary | null | undefined)[],
+) {
   const refresh = useRefreshResults(repositoryId);
-  const wasActive = useRef(false);
+  const previous = useRef<readonly string[]>([]);
+  // A string, so that the effect runs when the ids change and not on every render.
+  const active = activeScanIds(scans).join(' ');
 
   useEffect(() => {
-    if (wasActive.current && !isAnyActive) {
+    const current = active === '' ? [] : active.split(' ');
+    if (previous.current.some((id) => !current.includes(id))) {
       void refresh();
     }
-    wasActive.current = isAnyActive;
-  }, [isAnyActive, refresh]);
+    previous.current = current;
+  }, [active, refresh]);
 }
 
 export function useStartScan(repositoryId: string) {

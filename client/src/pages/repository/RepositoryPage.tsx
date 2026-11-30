@@ -12,7 +12,7 @@ import { StartScan } from '@/features/scans/StartScan';
 import { useRefreshWhenDone, useScans } from '@/features/scans/useScans';
 import { repositoryUrl } from '@/lib/github-urls';
 import { parsePage } from '@/lib/page-param';
-import { isActive } from '@/lib/poll-delay';
+import { activeScanIds } from '@/lib/poll-delay';
 
 export function RepositoryPage() {
   const { t } = useTranslation();
@@ -22,8 +22,10 @@ export function RepositoryPage() {
   const { data: repository, error } = useRepository(repositoryId);
   const scans = useScans(repositoryId, page);
 
-  const isScanning = repository?.lastScan ? isActive(repository.lastScan) : false;
-  useRefreshWhenDone(repositoryId, isScanning || (scans.data?.items.some(isActive) ?? false));
+  const known = [repository?.lastScan, ...(scans.data?.items ?? [])];
+  // Only a full scan prevents another one.
+  const isScanning = activeScanIds(known).some((id) => id === repository?.lastScan?.id);
+  useRefreshWhenDone(repositoryId, known);
 
   if (!repository) {
     return error ? (

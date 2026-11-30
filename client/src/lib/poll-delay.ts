@@ -18,6 +18,16 @@ export function pollDelay(createdAt: string, now: number): number {
   return Math.min(MAX_DELAY_MS, Math.max(MIN_DELAY_MS, age * AGE_SHARE));
 }
 
+/**
+ * Ids of the active scans. Answers of different age may disagree about a scan; an ended scan never
+ * becomes active again, so the answer that says it has ended is the newer one.
+ */
+export function activeScanIds(scans: readonly (ScanSummary | null | undefined)[]): string[] {
+  const known = scans.filter((scan) => scan !== null && scan !== undefined);
+  const ended = new Set(known.filter((scan) => !isActive(scan)).map(({ id }) => id));
+  return [...new Set(known.map(({ id }) => id))].filter((id) => !ended.has(id));
+}
+
 /** For `refetchInterval`: false when there is nothing left to wait for. */
 export function pollInterval(
   scans: readonly (ScanSummary | null | undefined)[],

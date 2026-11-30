@@ -47,6 +47,7 @@ function answers(scans: ScanSummary[] = [scan], details: Partial<RepositoryDetai
 function active(status: 'queued' | 'running' = 'running', type = scan.type): ScanSummary {
   return {
     ...scan,
+    id: 's2',
     type,
     status,
     newFindings: 0,
@@ -158,8 +159,8 @@ describe('repository page', () => {
     expect(await screen.findByText('Running')).toBeInTheDocument();
     expect(screen.getByText('64')).toBeInTheDocument();
 
-    const done: ScanSummary = { ...scan, type: 'incremental' };
-    Object.assign(api, answers([done], { risk: 0.91 }));
+    const done: ScanSummary = { ...scan, id: 's2', type: 'incremental' };
+    Object.assign(api, answers([done, scan], { risk: 0.91 }));
     await act(() => vi.advanceTimersByTimeAsync(3_000));
 
     expect(await screen.findByText('91')).toBeInTheDocument();
@@ -167,6 +168,42 @@ describe('repository page', () => {
     const requests = fetchMock.mock.calls.length;
     await act(() => vi.advanceTimersByTimeAsync(60_000));
     expect(fetchMock.mock.calls.length).toBe(requests);
+  });
+
+  it('refreshes the risk as soon as either answer reports the end', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const running = active();
+    // The repository would ask again only in 12 s.
+    const lastScan = { ...running, createdAt: new Date(Date.now() - 60_000).toISOString() };
+    const api = answers([running], { lastScan });
+    const fetchMock = mockApi(api);
+    openApp('/repositories/r1');
+    expect(await screen.findByText('Running')).toBeInTheDocument();
+
+    const done: ScanSummary = { ...scan, id: 's2' };
+    Object.assign(api, answers([done], { risk: 0.91, lastScan: done }));
+    await act(() => vi.advanceTimersByTimeAsync(3_000));
+
+    expect(await screen.findByText('91')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Scan now' })).toBeEnabled();
+    // The first answer and one refresh: the end is not reported twice.
+    expect(countRequests(fetchMock, 'GET /repositories/r1')).toBe(2);
+  });
+
+  it('refreshes the risk when one of two active scans ends', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const next = { ...active('queued', 'incremental'), id: 's3' };
+    const api = answers([next, active('running', 'incremental')]);
+    mockApi(api);
+    openApp('/repositories/r1');
+    expect(await screen.findByText('Running')).toBeInTheDocument();
+
+    const done: ScanSummary = { ...scan, id: 's2' };
+    Object.assign(api, answers([next, done], { risk: 0.91 }));
+    await act(() => vi.advanceTimersByTimeAsync(3_000));
+
+    expect(await screen.findByText('91')).toBeInTheDocument();
+    expect(screen.getByText('Queued')).toBeInTheDocument();
   });
 
   it.each([400, 404])('says that a repository is not found (%i)', async (status) => {

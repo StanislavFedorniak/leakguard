@@ -1,11 +1,12 @@
 import type { ScanSummary } from '@leakguard/shared';
 import { describe, expect, it } from 'vitest';
-import { pollDelay, pollInterval } from './poll-delay';
+import { activeScanIds, pollDelay, pollInterval } from './poll-delay';
 
 const CREATED = '2026-11-30T10:00:00.000Z';
 const at = (seconds: number) => Date.parse(CREATED) + seconds * 1000;
 const scan = (status: ScanSummary['status'], createdAt = CREATED) =>
   ({ status, createdAt }) as ScanSummary;
+const named = (id: string, status: ScanSummary['status']) => ({ ...scan(status), id });
 
 describe('pollDelay', () => {
   it.each([
@@ -24,6 +25,19 @@ describe('pollDelay', () => {
     for (let age = 0; age <= 600; age += 7) {
       expect(pollDelay(CREATED, at(age))).toBeLessThanOrEqual(Math.max(2000, age * 200));
     }
+  });
+});
+
+describe('activeScanIds', () => {
+  it('believes the answer that says a scan has ended, whichever comes first', () => {
+    const answers = [named('a', 'running'), named('a', 'completed')];
+    expect(activeScanIds(answers)).toEqual([]);
+    expect(activeScanIds(answers.toReversed())).toEqual([]);
+  });
+
+  it('names every active scan once', () => {
+    const scans = [named('a', 'running'), null, named('b', 'queued'), named('a', 'running')];
+    expect(activeScanIds([...scans, undefined, named('c', 'failed')])).toEqual(['a', 'b']);
   });
 });
 
