@@ -86,6 +86,28 @@ export class WorkerEnvironmentVariables extends EnvironmentVariables {
   @IsString()
   @IsNotEmpty()
   GITHUB_APP_PRIVATE_KEY: string;
+
+  /** Key of the fingerprints. Another value makes every known secret look new. */
+  @IsString()
+  @MinLength(32)
+  FINGERPRINT_PEPPER: string;
+
+  /** Files of one scan; the most sensitive ones are taken first. */
+  @IsInt()
+  @Min(1)
+  @Max(50_000)
+  SCAN_MAX_FILES: number = 5000;
+
+  /** Commits of the history read by a full scan. */
+  @IsInt()
+  @Min(1)
+  @Max(1000)
+  SCAN_MAX_COMMITS: number = 100;
+
+  @IsInt()
+  @Min(1024)
+  @Max(1_048_576) // The detector accepts no more.
+  SCAN_MAX_FILE_BYTES: number = 1_048_576;
 }
 
 export function decodePrivateKey(value: string): string {

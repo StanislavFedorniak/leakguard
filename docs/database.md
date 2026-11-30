@@ -185,8 +185,7 @@ and `category` exist only for secrets, and a CHECK constraint enforces that.
 
 **Deduplication key.** `finding` is unique by `(repository_id, fingerprint)`. The fingerprint is
 an HMAC-SHA256 of the normalized secret or, for configuration problems, of
-`config:<ruleId>:<path>`. One unique key therefore covers all kinds. Computing it is the job of
-the scan service.
+`config:<ruleId>:<path>`. One unique key therefore covers all kinds. See [scanning.md](scanning.md).
 
 **Head and history occurrences.** `head` rows describe the current state of the branch: one per
 position, updated by every full scan, so repeated scans do not add copies. `history` rows belong
@@ -240,7 +239,7 @@ puts `critical` first. The values come from `packages/shared`.
 **Indexes.** Every foreign key has an index, which a test verifies. `finding` has
 `(repository_id, status, severity)` for the filtered list, `scan` and `notification` have
 `(…, created_at)` for recent items, and partial indexes serve the unread counter and the
-webhooks waiting to be processed.
+webhooks and scans waiting to be processed.
 
 ## What is never stored
 

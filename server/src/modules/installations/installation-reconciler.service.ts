@@ -1,6 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { GITHUB_APP_CLIENT, type GitHubAppClient } from '../github/github-app-client.js';
+import { ScanQueue } from '../scans/scan.queue.js';
+import { ScanScheduler } from '../scans/scan-scheduler.service.js';
 import { AccessStore } from './access-store.js';
 import { Installation } from './installation.entity.js';
 
@@ -13,6 +15,8 @@ export class InstallationReconciler {
   constructor(
     private readonly dataSource: DataSource,
     private readonly store: AccessStore,
+    private readonly scans: ScanScheduler,
+    private readonly scanQueue: ScanQueue,
     @Inject(GITHUB_APP_CLIENT) private readonly github: GitHubAppClient,
   ) {}
 
@@ -34,7 +38,7 @@ export class InstallationReconciler {
     }
     const repositories = await this.github.listAllRepositories(installationGithubId);
 
-    await this.dataSource.transaction(async (manager) => {
+    const scanIds = await this.dataSource.transaction(async (manager) => {
       const ids = await this.store.upsertInstallations(manager, [installation]);
       const installationId = ids.get(installationGithubId);
       if (!installationId) {
@@ -51,6 +55,8 @@ export class InstallationReconciler {
       );
       await manager.update(Installation, installationId, { repositoriesSyncedAt: new Date() });
       await this.store.recalculateRoles(manager, [installationId], { mayRaise: true });
+      return this.scans.scheduleInitial(manager, installationId);
     });
+    await this.scanQueue.add(scanIds);
   }
 }

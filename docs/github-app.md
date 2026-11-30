@@ -43,12 +43,15 @@ LeakGuard signs users in through a GitHub App. Every deployment registers its ow
    GITHUB_APP_PRIVATE_KEY=<base64 of the .pem file>
    JWT_SECRET=<generated value>
    GITHUB_WEBHOOK_SECRET=<another generated value>
+   FINGERPRINT_PEPPER=<one more generated value>
    ```
 
 6. Apply the migrations (see the README), run `npm run dev` and open `http://localhost:5173`, not port 3000: the callback and the cookies
    belong to the origin of the client, and Vite forwards `/api` to the server.
 
-In production give `GITHUB_APP_PRIVATE_KEY` only to the worker and `GITHUB_APP_CLIENT_SECRET`,
+Never change `FINGERPRINT_PEPPER` later: all findings would look new.
+
+In production give `GITHUB_APP_PRIVATE_KEY` and `FINGERPRINT_PEPPER` only to the worker and `GITHUB_APP_CLIENT_SECRET`,
 `JWT_SECRET` and `GITHUB_WEBHOOK_SECRET` only to the API. `APP_URL` must use https, the callback URL is
 `<APP_URL>/api/v1/auth/github/callback` and the setup URL is `<APP_URL>/api/v1/auth/github`. Set `TRUSTED_PROXY_HOPS` to the number of reverse proxies
 in front of the API. Otherwise all users share the rate limit of the proxy address.

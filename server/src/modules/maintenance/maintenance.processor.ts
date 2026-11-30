@@ -7,6 +7,7 @@ import { MaintenanceService } from './maintenance.service.js';
 /** Cron expressions, in UTC. */
 const SCHEDULE = {
   'requeue-deliveries': '* * * * *',
+  'requeue-scans': '* * * * *',
   'reconcile-installations': '0 3 * * *',
   purge: '30 3 * * *',
 } as const;
@@ -23,6 +24,7 @@ export class MaintenanceProcessor extends WorkerHost implements OnApplicationBoo
     super();
     const tasks: Record<keyof typeof SCHEDULE, () => Promise<void>> = {
       'requeue-deliveries': () => maintenance.requeueStuckDeliveries(),
+      'requeue-scans': () => maintenance.requeueStuckScans(),
       'reconcile-installations': () => maintenance.reconcileInstallations(),
       purge: () => maintenance.purge(),
     };

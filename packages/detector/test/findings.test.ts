@@ -5,7 +5,7 @@ import {
   normalizeSecret,
 } from '../src/fingerprint.js';
 import type { Fingerprinter } from '../src/fingerprint.js';
-import { groupDetections } from '../src/findings.js';
+import { createFindingAggregator, groupDetections } from '../src/findings.js';
 import type { LocatedDetection } from '../src/findings.js';
 import { scanText } from '../src/scanner.js';
 import { SecretValue } from '../src/secret-value.js';
@@ -138,5 +138,26 @@ describe('groupDetections', () => {
 
   it('returns nothing for no detections', () => {
     expect(groupDetections([], { fingerprinter: local })).toEqual([]);
+  });
+});
+
+describe('createFindingAggregator', () => {
+  it('fingerprints a secret when it is added and does not keep it', () => {
+    let calls = 0;
+    const aggregator = createFindingAggregator({
+      fingerprinter: () => {
+        calls += 1;
+        return 'fingerprint';
+      },
+    });
+
+    for (const item of located('.env', `TOKEN=${fake.githubToken()}`)) {
+      aggregator.add(item);
+    }
+
+    expect(calls).toBe(1);
+    expect(aggregator.result()).toHaveLength(1);
+    expect(aggregator.result()[0]).not.toHaveProperty('secret');
+    expect(calls).toBe(1);
   });
 });

@@ -2,6 +2,8 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { GITHUB_APP_CLIENT, type GitHubAppClient } from '../github/github-app-client.js';
 import { InstallationSyncQueue } from '../installations/installation-sync.queue.js';
+import { ScanQueue } from '../scans/scan.queue.js';
+import { ScanScheduler } from '../scans/scan-scheduler.service.js';
 import { WebhookDeliveryQueue } from '../webhooks/webhook-delivery.queue.js';
 
 /** Enough for the worker to take a delivery that was queued normally. */
@@ -18,6 +20,8 @@ export class MaintenanceService {
     private readonly dataSource: DataSource,
     private readonly deliveryQueue: WebhookDeliveryQueue,
     private readonly syncQueue: InstallationSyncQueue,
+    private readonly scans: ScanScheduler,
+    private readonly scanQueue: ScanQueue,
     @Inject(GITHUB_APP_CLIENT) private readonly github: GitHubAppClient,
   ) {}
 
@@ -30,6 +34,11 @@ export class MaintenanceService {
       [STUCK_AFTER, STUCK_LIMIT],
     );
     await this.deliveryQueue.add(rows.map(({ deliveryId }) => deliveryId));
+  }
+
+  /** The same for scans. Those that are in the queue already are not added twice. */
+  async requeueStuckScans(): Promise<void> {
+    await this.scanQueue.addOrThrow(await this.scans.findUnfinished());
   }
 
   /**
