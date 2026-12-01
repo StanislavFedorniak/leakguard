@@ -52,6 +52,15 @@ export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> 
   return (await request(path, { method: 'GET', signal })) as T;
 }
 
+export async function apiPut<T>(path: string, body: unknown): Promise<T> {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  return (await request(path, { method: 'PUT', body: JSON.stringify(body) })) as T;
+}
+
+export async function apiDelete(path: string): Promise<void> {
+  await request(path, { method: 'DELETE' });
+}
+
 export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
   const json = body === undefined ? undefined : JSON.stringify(body);
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion

@@ -1,6 +1,7 @@
 import type { InstallationSummary } from '@leakguard/shared';
 import { useTranslation } from 'react-i18next';
 import { Badge } from '@/components/ui/Badge';
+import { TextLink } from '@/components/ui/TextLink';
 
 type InstallationListProps = {
   installations: readonly InstallationSummary[];
@@ -28,6 +29,14 @@ export function InstallationList({ installations }: InstallationListProps) {
             {t(`installations.role.${item.role}`)}
           </Badge>
           {item.suspended && <Badge tone="warning">{t('installations.suspended')}</Badge>}
+          {!item.suspended && (
+            <TextLink
+              to={`/installations/${item.id}/rules`}
+              label={t('ruleSettings.titleOf', { name: item.accountLogin })}
+            >
+              {t('ruleSettings.title')}
+            </TextLink>
+          )}
           {item.syncing && <Badge tone="warning">{t('installations.syncing')}</Badge>}
         </li>
       ))}

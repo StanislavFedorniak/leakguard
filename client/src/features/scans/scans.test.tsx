@@ -294,3 +294,13 @@ describe('scan page', () => {
     expect(await screen.findByText('Not found')).toBeInTheDocument();
   });
 });
+
+describe('files checked in part', () => {
+  it.each([0, 4])('are mentioned when there are any (%i)', async (filesTruncated) => {
+    mockApi({ ...answers(), 'GET /scans/s1': { status: 200, body: { ...scan, filesTruncated } } });
+    openApp('/scans/s1');
+
+    await screen.findByText('Files scanned');
+    expect(screen.queryAllByText('Files checked in part')).toHaveLength(filesTruncated > 0 ? 1 : 0);
+  });
+});

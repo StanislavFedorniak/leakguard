@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { cn } from '@/lib/cn';
 import { FIELD_CLASSES } from './field-classes';
 
 type TextAreaProps = {
@@ -7,10 +8,19 @@ type TextAreaProps = {
   value: string;
   maxLength: number;
   readOnly?: boolean;
+  isCode?: boolean;
   onChange: (value: string) => void;
 };
 
-export function TextArea({ label, hint, value, maxLength, readOnly, onChange }: TextAreaProps) {
+export function TextArea({
+  label,
+  hint,
+  value,
+  maxLength,
+  readOnly,
+  isCode,
+  onChange,
+}: TextAreaProps) {
   const id = useId();
 
   return (
@@ -24,9 +34,10 @@ export function TextArea({ label, hint, value, maxLength, readOnly, onChange }: 
         value={value}
         maxLength={maxLength}
         readOnly={readOnly}
+        spellCheck={isCode ? false : undefined}
         aria-describedby={hint ? `${id}-hint` : undefined}
         onChange={(event) => onChange(event.target.value)}
-        className={FIELD_CLASSES}
+        className={cn(FIELD_CLASSES, isCode && 'font-mono text-sm')}
       />
       {hint && (
         <p id={`${id}-hint`} className="text-xs text-slate-600 dark:text-slate-400">

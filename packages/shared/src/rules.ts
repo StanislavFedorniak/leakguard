@@ -48,7 +48,9 @@ export interface AddIgnorePath {
 export interface IgnorePathItem {
   id: string;
   pattern: string;
+  /** Null: all repositories of the installation. */
   repositoryId: string | null;
+  repositoryFullName: string | null;
 }
 
 /** Response of `GET /api/v1/installations/:installationId/rules`. */

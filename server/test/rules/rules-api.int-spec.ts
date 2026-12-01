@@ -263,6 +263,7 @@ describe('custom rules', () => {
 describe('ignored paths', () => {
   it('are added in order and deleted', async () => {
     const own = await ignore({ pattern: 'a/', repositoryId: publicId });
+    expect(own).toMatchObject({ repositoryId: publicId, repositoryFullName: 'octo-org/open' });
     const docs = await ignore({ pattern: 'docs/*' });
     const negated = await ignore({ pattern: '!docs/keys.md' });
 

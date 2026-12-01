@@ -7,6 +7,7 @@ import { LoginPage } from '@/pages/login/LoginPage';
 import { NotFoundPage } from '@/pages/not-found/NotFoundPage';
 import { RepositoriesPage } from '@/pages/repositories/RepositoriesPage';
 import { RepositoryPage } from '@/pages/repository/RepositoryPage';
+import { RulesPage } from '@/pages/rules/RulesPage';
 import { ScanPage } from '@/pages/scan/ScanPage';
 import { Layout } from './Layout';
 
@@ -21,6 +22,7 @@ export const routes: RouteObject[] = [
         children: [
           { path: 'repositories', element: <RepositoriesPage /> },
           { path: 'repositories/:repositoryId', element: <RepositoryPage /> },
+          { path: 'installations/:installationId/rules', element: <RulesPage /> },
           { path: 'scans/:scanId', element: <ScanPage /> },
           { path: 'findings', element: <FindingsPage /> },
           { path: 'findings/:findingId', element: <FindingPage /> },

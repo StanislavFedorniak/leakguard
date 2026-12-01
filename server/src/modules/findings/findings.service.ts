@@ -13,7 +13,7 @@ import type { PageQueryDto } from '../../common/page-query.dto.js';
 import { RepositoryAccessService } from '../repositories/repository-access.service.js';
 import { RepositoryEntity } from '../repositories/repository.entity.js';
 import { FindingOccurrence } from './finding-occurrence.entity.js';
-import { ON_BRANCH, RISK, RISK_PARAMETERS } from './finding-queries.js';
+import { CUSTOM_RULE_NAME, ON_BRANCH, RISK, RISK_PARAMETERS } from './finding-queries.js';
 import { FindingStatusChange } from './finding-status-change.entity.js';
 import { Finding } from './finding.entity.js';
 import type { ListFindingsDto } from './list-findings.dto.js';
@@ -40,6 +40,7 @@ function toSummary(row: FindingRow, places: Places | undefined): FindingSummary 
     repositoryFullName: row.repositoryFullName,
     kind: row.kind,
     ruleId: row.ruleId,
+    customRuleName: row.customRuleName,
     category: row.category,
     severity: row.severity,
     status: row.status,
@@ -209,6 +210,7 @@ export class FindingsService {
       .addSelect('repo.isPrivate', 'isPrivate')
       .addSelect('finding.kind', 'kind')
       .addSelect('finding.ruleId', 'ruleId')
+      .addSelect(CUSTOM_RULE_NAME, 'customRuleName')
       .addSelect('finding.category', 'category')
       .addSelect('finding.severity', 'severity')
       .addSelect('finding.status', 'status')

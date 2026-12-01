@@ -31,6 +31,13 @@ export function ScanStats({ scan }: ScanStatsProps) {
           value={format.number(scan[counter])}
         />
       ))}
+      {scan.filesTruncated > 0 && (
+        <StatCard
+          label={t('scans.filesTruncated')}
+          value={format.number(scan.filesTruncated)}
+          hint={t('scans.filesTruncatedHint')}
+        />
+      )}
       <StatCard
         label={t('scans.duration')}
         value={duration === null ? '—' : format.duration(duration)}
