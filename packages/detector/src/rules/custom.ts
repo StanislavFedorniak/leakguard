@@ -1,3 +1,4 @@
+import { LinearPattern, type LinearPatternError } from '../regex/linear-pattern.js';
 import type { CredentialClass, RuleDefinition } from '../types.js';
 
 export interface CustomRuleInput {
@@ -15,8 +16,7 @@ export interface CustomRuleInput {
 export type CustomRuleError =
   | 'empty-pattern'
   | 'pattern-too-long'
-  | 'invalid-syntax'
-  | 'unsafe-pattern'
+  | LinearPatternError
   | 'matches-empty-string'
   | 'invalid-confidence';
 
@@ -26,23 +26,8 @@ export type CompileResult =
 
 export const MAX_CUSTOM_PATTERN_LENGTH = 512;
 export const DEFAULT_CUSTOM_CONFIDENCE = 0.6;
-
-/**
- * A quantified group that itself contains a quantifier, e.g. `(a+)+`, `(\w*)*`,
- * `(a{1,9})+`. Such nesting is the classic source of catastrophic backtracking (ReDoS).
- * A heuristic: it rejects some safe patterns, but never accepts the typical unsafe ones.
- */
-const NESTED_QUANTIFIER =
-  /\((?:[^()\\]|\\.)*(?:[+*]|\{\d+(?:,\d*)?\})(?:[^()\\]|\\.)*\)(?:[+*]|\{\d+(?:,\d*)?\})/;
-
-/** A backreference (`\1`) cannot be matched in linear time either. */
-const BACKREFERENCE = /\\[1-9]/;
-
-/** Counts capture groups by matching the empty string against `pattern|`. */
-function countCaptureGroups(source: string): number {
-  const match = new RegExp(`${source}|`).exec('');
-  return match ? match.length - 1 : 0;
-}
+/** Instructions of the compiled pattern: the factor m in the O(m·n) of a search. */
+export const MAX_CUSTOM_PROGRAM_SIZE = 500;
 
 /**
  * Validates and compiles a user-defined rule. Returns an error code instead of
@@ -62,16 +47,15 @@ export function compileCustomRule(input: CustomRuleInput): CompileResult {
     return { ok: false, error: 'invalid-confidence' };
   }
 
-  let pattern: RegExp;
-  try {
-    pattern = new RegExp(source, input.caseInsensitive ? 'i' : '');
-  } catch {
-    return { ok: false, error: 'invalid-syntax' };
+  const compiled = LinearPattern.compile(source, {
+    ignoreCase: input.caseInsensitive ?? false,
+    maxSize: MAX_CUSTOM_PROGRAM_SIZE,
+  });
+  if (!compiled.ok) {
+    return compiled;
   }
-  if (NESTED_QUANTIFIER.test(source) || BACKREFERENCE.test(source)) {
-    return { ok: false, error: 'unsafe-pattern' };
-  }
-  if (pattern.test('')) {
+  const { pattern } = compiled;
+  if (pattern.isNullable) {
     return { ok: false, error: 'matches-empty-string' };
   }
 
@@ -82,7 +66,7 @@ export function compileCustomRule(input: CustomRuleInput): CompileResult {
       category: 'custom',
       source: 'custom',
       pattern,
-      secretGroup: countCaptureGroups(source) > 0 ? 1 : 0,
+      secretGroup: pattern.groupCount > 0 ? 1 : 0,
       confidence,
       credentialClass: input.credentialClass ?? 'limited',
       ...(input.keywords && input.keywords.length > 0

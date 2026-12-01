@@ -1,4 +1,5 @@
 import type { CredentialClass, Severity } from '@leakguard/shared';
+import type { LinearPattern } from './regex/linear-pattern.js';
 import type { SecretValue } from './secret-value.js';
 
 /** A single file (or any text blob) to scan. */
@@ -33,10 +34,10 @@ export interface RuleDefinition {
   readonly category: RuleCategory;
   readonly source: RuleSource;
   /**
-   * Pattern to search for. The engine recompiles it with the `g` and `d` flags,
-   * so callers do not need to set them.
+   * Pattern to search for. A `RegExp` is recompiled with the `g` and `d` flags, so callers do
+   * not need to set them. Patterns of users are linear: backtracking would let one block the worker.
    */
-  readonly pattern: RegExp;
+  readonly pattern: RegExp | LinearPattern;
   /** Capture group that holds the secret itself. Defaults to the whole match (0). */
   readonly secretGroup?: number;
   /**
@@ -120,6 +121,8 @@ export interface ScanResult {
   readonly skipped: SkipReason | null;
   /** Lines skipped because they exceed `maxLineLength` (minified code, data blobs). */
   readonly skippedLongLines: number;
+  /** The step budget of the linear patterns was spent, so some of them did not see everything. */
+  readonly exhausted: boolean;
 }
 
 export interface DetectorOptions {
@@ -136,4 +139,6 @@ export interface DetectorOptions {
   readonly maxContentLength?: number;
   /** Lines longer than this (in characters) are not matched by single-line rules. */
   readonly maxLineLength?: number;
+  /** Steps all linear patterns together may take on one input. */
+  readonly maxSteps?: number;
 }

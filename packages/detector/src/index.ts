@@ -19,12 +19,21 @@ export type {
   SignalVector,
   SkipReason,
 } from './types.js';
+export { ENGINE_VERSION } from './version.js';
+export { LinearPattern } from './regex/linear-pattern.js';
+export type {
+  LinearPatternError,
+  LinearPatternOptions,
+  LinearPatternResult,
+} from './regex/linear-pattern.js';
+export type { StepBudget, VmMatch } from './regex/pike-vm.js';
 export { SecretValue } from './secret-value.js';
 export { BUILTIN_RULES } from './rules/builtin.js';
 export {
   compileCustomRule,
   DEFAULT_CUSTOM_CONFIDENCE,
   MAX_CUSTOM_PATTERN_LENGTH,
+  MAX_CUSTOM_PROGRAM_SIZE,
 } from './rules/custom.js';
 export type { CompileResult, CustomRuleError, CustomRuleInput } from './rules/custom.js';
 export { detectCharset, entropySignal, maxEntropy, shannonEntropy } from './entropy.js';
@@ -51,6 +60,7 @@ export {
   createDetector,
   DEFAULT_MAX_CONTENT_LENGTH,
   DEFAULT_MAX_LINE_LENGTH,
+  DEFAULT_MAX_STEPS,
   resolveOverlaps,
   scanText,
 } from './scanner.js';
@@ -69,6 +79,7 @@ export {
   globToRegexSource,
   IgnoreMatcher,
   MAX_IGNORE_PATTERN_LENGTH,
+  MAX_IGNORE_WILDCARDS,
   parseIgnoreLine,
   toRepoPath,
   validateIgnorePattern,
@@ -77,6 +88,7 @@ export type { IgnoreOptions, IgnorePatternError, IgnoreRule } from './ignore.js'
 export {
   checkGitignore,
   classifySensitiveFile,
+  CONFIG_RULE_IDS,
   findCommittedSensitiveFiles,
 } from './config-files.js';
 export type { ConfigFileIssue, ConfigIssueKind, SensitiveFileKind } from './config-files.js';

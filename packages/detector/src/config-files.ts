@@ -70,6 +70,12 @@ const FILE_KINDS: readonly FileKindSpec[] = [
   },
 ];
 
+/** Identifiers of everything the checks may report. */
+export const CONFIG_RULE_IDS: readonly string[] = FILE_KINDS.flatMap(({ kind }) => [
+  `committed-${kind}`,
+  `gitignore-missing-${kind}`,
+]);
+
 function splitRepoPath(path: string): { basename: string; dirs: string[] } {
   const segments = toRepoPath(path).toLowerCase().split('/');
   const basename = segments.pop() ?? '';

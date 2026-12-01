@@ -22,13 +22,13 @@ describe('parseIgnoreLine', () => {
   });
 
   it('keeps escaped special characters at the start', () => {
-    expect(parseIgnoreLine('\\#notes')?.regex.test('#notes')).toBe(true);
-    expect(parseIgnoreLine('\\!important')?.regex.test('!important')).toBe(true);
+    expect(parseIgnoreLine('\\#notes')?.matches('#notes')).toBe(true);
+    expect(parseIgnoreLine('\\!important')?.matches('!important')).toBe(true);
   });
 
   it('drops trailing spaces unless escaped', () => {
-    expect(parseIgnoreLine('a.txt   ')?.regex.test('a.txt')).toBe(true);
-    expect(parseIgnoreLine('a\\ ')?.regex.test('a ')).toBe(true);
+    expect(parseIgnoreLine('a.txt   ')?.matches('a.txt')).toBe(true);
+    expect(parseIgnoreLine('a\\ ')?.matches('a ')).toBe(true);
   });
 });
 
@@ -130,5 +130,40 @@ describe('validateIgnorePattern', () => {
     ['x'.repeat(MAX_IGNORE_PATTERN_LENGTH + 1), 'too-long'],
   ] as const)('rejects %j as %s', (pattern, error) => {
     expect(validateIgnorePattern(pattern)).toBe(error);
+  });
+});
+
+describe('patterns from users and scanned repositories', () => {
+  it('matches many wildcards like few', () => {
+    expect(ignored(['a*b*c*d*e'], 'a1b22c333d4e')).toBe(true);
+    expect(ignored(['a*b*c*d*e'], 'a1b22c/333d4e')).toBe(false);
+    expect(ignored(['**/x/**/y/**/*.key'], 'x/1/2/y/3/z.key')).toBe(true);
+    expect(ignored(['/*/*/*/[!a]?.txt'], 'a/b/c/bc.txt')).toBe(true);
+    expect(ignored(['/*/*/*/[!a]?.txt'], 'a/b/c/ab.txt')).toBe(false);
+  });
+
+  it('answers a pattern that makes a backtracking matcher hang', { timeout: 5000 }, () => {
+    expect(ignored([`${'*a'.repeat(15)}b`], 'a'.repeat(1000))).toBe(false);
+    expect(ignored([`${'**/'.repeat(15)}x`], 'a/'.repeat(500))).toBe(false);
+  });
+
+  it('does not use patterns with too many wildcards', () => {
+    expect(ignored(['*a'.repeat(127), '*.log'], 'a'.repeat(200))).toBe(false);
+    expect(validateIgnorePattern('*a'.repeat(127))).toBe('too-complex');
+    expect(validateIgnorePattern('*a'.repeat(15))).toBeNull();
+    expect(ignored(['*a'.repeat(15)], 'a'.repeat(20))).toBe(true);
+  });
+
+  it('never matches the separator by a class', () => {
+    expect(ignored(['a[.-0]b'], 'a/b')).toBe(false);
+    expect(ignored(['a[.-0]b'], 'a.b')).toBe(true);
+    expect(ignored(['a[.-0]b'], 'a0b')).toBe(true);
+    expect(ignored(['a[!x]b'], 'a/b')).toBe(false);
+  });
+
+  it('does not fail on a reversed range', () => {
+    expect(ignored(['[z-a]x', '*.log'], 'a.log')).toBe(true);
+    expect(ignored(['[z-a]x'], 'zx')).toBe(false);
+    expect(ignored(['[!z-a]x'], 'zx')).toBe(true);
   });
 });

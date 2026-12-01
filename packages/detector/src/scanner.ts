@@ -11,6 +11,8 @@ import { entropySignal, shannonEntropy } from './entropy.js';
 import { IgnoreMatcher } from './ignore.js';
 import { buildLineIndex, locate } from './line-index.js';
 import { maskSecret } from './mask.js';
+import { LinearPattern } from './regex/linear-pattern.js';
+import type { StepBudget } from './regex/pike-vm.js';
 import { BUILTIN_RULES } from './rules/builtin.js';
 import { computeScore, DEFAULT_MIN_SCORE, DEFAULT_WEIGHTS } from './scoring.js';
 import { SecretValue } from './secret-value.js';
@@ -27,15 +29,17 @@ import type {
 
 export const DEFAULT_MAX_CONTENT_LENGTH = 1024 * 1024;
 export const DEFAULT_MAX_LINE_LENGTH = 4096;
+/** Limits what the custom rules may cost on one file; see `docs/rules.md`. */
+export const DEFAULT_MAX_STEPS = 20_000_000;
 /** Only the beginning of a file is checked for NUL bytes, like Git does. */
 const BINARY_PROBE_LENGTH = 8192;
 /** Characters to the left of a secret on its line that are searched for a keyword. */
 const CONTEXT_WINDOW = 80;
 
-/** A rule prepared for scanning: the pattern is recompiled with the `g` and `d` flags. */
+/** A rule prepared for scanning: a `RegExp` is recompiled with the `g` and `d` flags. */
 interface CompiledRule {
   readonly rule: RuleDefinition;
-  readonly regex: RegExp;
+  readonly pattern: RegExp | LinearPattern;
 }
 
 /** A match before overlap resolution. */
@@ -53,8 +57,12 @@ export interface Detector {
 }
 
 function compile(rule: RuleDefinition): CompiledRule {
-  const flags = new Set([...rule.pattern.flags.split(''), 'g', 'd']);
-  return { rule, regex: new RegExp(rule.pattern.source, [...flags].join('')) };
+  const { pattern } = rule;
+  if (pattern instanceof LinearPattern) {
+    return { rule, pattern };
+  }
+  const flags = new Set([...pattern.flags.split(''), 'g', 'd']);
+  return { rule, pattern: new RegExp(pattern.source, [...flags].join('')) };
 }
 
 function hasKeyword(rule: RuleDefinition, lowerText: string): boolean {
@@ -85,20 +93,44 @@ interface RuleMatch {
   readonly name: string | undefined;
 }
 
+interface SecretSpan {
+  readonly span: readonly [start: number, end: number];
+  readonly name: string | undefined;
+}
+
+/** Spans of the secrets in `text`. A group that took no part in a match has none. */
+function* findSpans(
+  { rule, pattern }: CompiledRule,
+  text: string,
+  budget: StepBudget,
+): Generator<SecretSpan> {
+  const group = rule.secretGroup ?? 0;
+  if (pattern instanceof LinearPattern) {
+    for (const match of pattern.matchAll(text, budget)) {
+      const span = group === 0 ? ([match.start, match.end] as const) : match.group;
+      if (span) {
+        yield { span, name: undefined };
+      }
+    }
+    return;
+  }
+  for (const match of text.matchAll(pattern)) {
+    const span = match.indices?.[group];
+    if (span) {
+      yield { span, name: rule.nameGroup === undefined ? undefined : match[rule.nameGroup] };
+    }
+  }
+}
+
 /** Runs one rule on `text`, which starts at `baseOffset` in the content. */
 function* matchRule(
-  { rule, regex }: CompiledRule,
+  entry: CompiledRule,
   text: string,
   baseOffset: number,
+  budget: StepBudget,
 ): Generator<RuleMatch> {
-  const group = rule.secretGroup ?? 0;
-  for (const match of text.matchAll(regex)) {
-    const raw = match[group];
-    const span = match.indices?.[group];
-    if (raw === undefined || span === undefined) {
-      continue;
-    }
-    const name = rule.nameGroup === undefined ? undefined : match[rule.nameGroup];
+  for (const { span, name } of findSpans(entry, text, budget)) {
+    const raw = text.slice(span[0], span[1]);
     if (name !== undefined && isNonSecretName(name)) {
       continue;
     }
@@ -153,6 +185,7 @@ export function createDetector(options: DetectorOptions = {}): Detector {
   const minScore = options.minScore ?? DEFAULT_MIN_SCORE;
   const maxContentLength = options.maxContentLength ?? DEFAULT_MAX_CONTENT_LENGTH;
   const maxLineLength = options.maxLineLength ?? DEFAULT_MAX_LINE_LENGTH;
+  const maxSteps = options.maxSteps ?? DEFAULT_MAX_STEPS;
 
   function evaluate(
     rule: RuleDefinition,
@@ -212,13 +245,13 @@ export function createDetector(options: DetectorOptions = {}): Detector {
   function scan(input: ScanInput): ScanResult {
     const { path, content } = input;
     if (isIgnored(path)) {
-      return { detections: [], skipped: 'ignored-path', skippedLongLines: 0 };
+      return { detections: [], skipped: 'ignored-path', skippedLongLines: 0, exhausted: false };
     }
     if (content.length > maxContentLength) {
-      return { detections: [], skipped: 'too-large', skippedLongLines: 0 };
+      return { detections: [], skipped: 'too-large', skippedLongLines: 0, exhausted: false };
     }
     if (isBinary(content)) {
-      return { detections: [], skipped: 'binary', skippedLongLines: 0 };
+      return { detections: [], skipped: 'binary', skippedLongLines: 0, exhausted: false };
     }
 
     // Path filter and file-level keyword pre-filter: most files contain no keyword of most rules.
@@ -229,11 +262,12 @@ export function createDetector(options: DetectorOptions = {}): Detector {
         (rule.pathPattern?.test(normalizedPath) ?? true) && hasKeyword(rule, lowerContent),
     );
     if (applicable.length === 0) {
-      return { detections: [], skipped: null, skippedLongLines: 0 };
+      return { detections: [], skipped: null, skippedLongLines: 0, exhausted: false };
     }
 
     const paths = pathSignals(path);
     const lineStarts = buildLineIndex(content);
+    const budget: StepBudget = { remaining: maxSteps };
     const candidates: Candidate[] = [];
     const collect = (rule: RuleDefinition, match: RuleMatch): void => {
       const candidate = evaluate(rule, match, content, lineStarts, paths);
@@ -246,7 +280,7 @@ export function createDetector(options: DetectorOptions = {}): Detector {
     const singleLine = applicable.filter(({ rule }) => !rule.multiline);
 
     for (const entry of multiline) {
-      for (const match of matchRule(entry, content, 0)) {
+      for (const match of matchRule(entry, content, 0, budget)) {
         collect(entry.rule, match);
       }
     }
@@ -259,13 +293,18 @@ export function createDetector(options: DetectorOptions = {}): Detector {
       }
       const lowerLine = text.toLowerCase();
       for (const entry of singleLine.filter(({ rule }) => hasKeyword(rule, lowerLine))) {
-        for (const match of matchRule(entry, text, start)) {
+        for (const match of matchRule(entry, text, start, budget)) {
           collect(entry.rule, match);
         }
       }
     }
 
-    return { detections: resolveOverlaps(candidates), skipped: null, skippedLongLines };
+    return {
+      detections: resolveOverlaps(candidates),
+      skipped: null,
+      skippedLongLines,
+      exhausted: budget.remaining < 0,
+    };
   }
 
   return { scan, rules, isIgnored };

@@ -1,3 +1,5 @@
+import { LinearPattern } from './regex/linear-pattern.js';
+
 /**
  * A dependency-free matcher for `.gitignore` syntax.
  *
@@ -17,7 +19,8 @@ export interface IgnoreRule {
   readonly source: string;
   readonly negated: boolean;
   readonly directoryOnly: boolean;
-  readonly regex: RegExp;
+  /** Compares with the whole path. */
+  matches(this: void, path: string): boolean;
 }
 
 export interface IgnoreOptions {
@@ -25,9 +28,24 @@ export interface IgnoreOptions {
   readonly caseInsensitive?: boolean;
 }
 
-export type IgnorePatternError = 'empty' | 'too-long';
+export type IgnorePatternError = 'empty' | 'too-long' | 'too-complex';
 
 export const MAX_IGNORE_PATTERN_LENGTH = 256;
+
+/**
+ * Backtracking over k wildcards may take a number of steps of the order n^k, and the patterns come
+ * from users and from scanned repositories. More wildcards than this go to the linear matcher.
+ */
+const MAX_BACKTRACKING_WILDCARDS = 2;
+/**
+ * The linear matcher follows about one thread per wildcard, for every directory of the path. A
+ * pattern with more wildcards never matches; real ones have a few.
+ */
+export const MAX_IGNORE_WILDCARDS = 16;
+/** Enough for any pattern of the maximum length. */
+const MAX_GLOB_PROGRAM_SIZE = 4096;
+/** The rest of a longer `.gitignore` is not read. */
+const MAX_GITIGNORE_LINES = 5000;
 
 const REGEX_SPECIAL = /[.*+?^${}()|[\]\\/]/g;
 
@@ -47,11 +65,34 @@ function findClassEnd(glob: string, start: number): number {
   return glob.indexOf(']', i);
 }
 
+function escapeClassMember(char: string): string {
+  return char.replace(/[\\\]^-]/, '\\$&');
+}
+
+/** Part of a regex class. A reversed range matches nothing. */
+function classRange(from: string, to: string): string {
+  if (from > to) {
+    return '';
+  }
+  const first = escapeClassMember(from);
+  return from === to ? first : `${first}-${escapeClassMember(to)}`;
+}
+
 function translateClass(body: string): string {
   const negated = body.startsWith('!') || body.startsWith('^');
-  const members = (negated ? body.slice(1) : body).replace(/[\\\]^]/g, '\\$&');
+  const members = negated ? body.slice(1) : body;
   // A class never matches the path separator, like any other single-character glob.
-  return negated ? `[^/${members}]` : `(?!/)[${members}]`;
+  let out = negated ? '/' : '';
+  for (let i = 0; i < members.length; i++) {
+    const from = members.charAt(i);
+    const isRange = members.charAt(i + 1) === '-' && i + 2 < members.length;
+    const to = isRange ? members.charAt(i + 2) : from;
+    i += isRange ? 2 : 0;
+    const hasSeparator = from <= '/' && to >= '/';
+    out +=
+      hasSeparator && !negated ? classRange(from, '.') + classRange('0', to) : classRange(from, to);
+  }
+  return negated ? `[^${out}]` : `[${out}]`;
 }
 
 /** Translates the body of a glob (without anchoring) into a regular expression source. */
@@ -89,6 +130,28 @@ export function globToRegexSource(glob: string): string {
     }
   }
   return out;
+}
+
+/** Every wildcard is translated into a `*`; literal asterisks may be counted in addition. */
+function countWildcards(source: string): number {
+  return source.split('*').length - 1;
+}
+
+function compileGlob(source: string, options: IgnoreOptions): (path: string) => boolean {
+  const ignoreCase = options.caseInsensitive ?? false;
+  const wildcards = countWildcards(source);
+  if (wildcards > MAX_IGNORE_WILDCARDS) {
+    return () => false;
+  }
+  if (wildcards > MAX_BACKTRACKING_WILDCARDS) {
+    const result = LinearPattern.compile(source, { ignoreCase, maxSize: MAX_GLOB_PROGRAM_SIZE });
+    if (result.ok) {
+      const { pattern } = result;
+      return (path) => pattern.test(path);
+    }
+  }
+  const regex = new RegExp(source, ignoreCase ? 'i' : '');
+  return (path) => regex.test(path);
 }
 
 /** Converts a path to the form git compares against: forward slashes, no leading `./` or `/`. */
@@ -134,11 +197,8 @@ export function parseIgnoreLine(line: string, options: IgnoreOptions = {}): Igno
     text = text.slice(1);
   }
   const prefix = anchored ? '^' : '^(?:.*/)?';
-  const regex = new RegExp(
-    `${prefix}${globToRegexSource(text)}$`,
-    options.caseInsensitive ? 'i' : '',
-  );
-  return { source: line, negated, directoryOnly, regex };
+  const matches = compileGlob(`${prefix}${globToRegexSource(text)}$`, options);
+  return { source: line, negated, directoryOnly, matches };
 }
 
 /** Validates a user-supplied ignore pattern before it is stored. */
@@ -146,7 +206,10 @@ export function validateIgnorePattern(pattern: string): IgnorePatternError | nul
   if (pattern.length > MAX_IGNORE_PATTERN_LENGTH) {
     return 'too-long';
   }
-  return parseIgnoreLine(pattern) === null ? 'empty' : null;
+  if (parseIgnoreLine(pattern) === null) {
+    return 'empty';
+  }
+  return countWildcards(globToRegexSource(pattern)) >= MAX_IGNORE_WILDCARDS ? 'too-complex' : null;
 }
 
 export class IgnoreMatcher {
@@ -171,7 +234,7 @@ export class IgnoreMatcher {
 
   /** Builds a matcher from the content of a `.gitignore` file. */
   static fromGitignore(content: string, options: IgnoreOptions = {}): IgnoreMatcher {
-    return IgnoreMatcher.fromPatterns(content.split('\n'), options);
+    return IgnoreMatcher.fromPatterns(content.split('\n', MAX_GITIGNORE_LINES), options);
   }
 
   get size(): number {
@@ -182,7 +245,7 @@ export class IgnoreMatcher {
   #decide(path: string, isDirectory: boolean): boolean | undefined {
     for (let i = this.#rules.length - 1; i >= 0; i--) {
       const rule = this.#rules[i];
-      if (rule && (isDirectory || !rule.directoryOnly) && rule.regex.test(path)) {
+      if (rule && (isDirectory || !rule.directoryOnly) && rule.matches(path)) {
         return !rule.negated;
       }
     }
