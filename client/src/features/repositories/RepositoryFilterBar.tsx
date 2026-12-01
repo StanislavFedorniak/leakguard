@@ -1,10 +1,9 @@
 import { type InstallationSummary, REPOSITORY_SEARCH_MAX_LENGTH } from '@leakguard/shared';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
+import { FIELD_CLASSES } from '@/components/ui/field-classes';
+import { SelectField } from '@/components/ui/SelectField';
 import type { RepositoryFilters } from '@/lib/repository-filters';
-
-const FIELD =
-  'w-full rounded-md border border-slate-300 bg-white px-3 py-2 focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:outline-none dark:border-slate-700 dark:bg-slate-800';
 
 type RepositoryFilterBarProps = {
   filters: RepositoryFilters;
@@ -43,7 +42,7 @@ export function RepositoryFilterBar({
             maxLength={REPOSITORY_SEARCH_MAX_LENGTH}
             defaultValue={filters.search}
             placeholder={t('repositories.search')}
-            className={FIELD}
+            className={FIELD_CLASSES}
           />
           <button
             type="submit"
@@ -53,24 +52,16 @@ export function RepositoryFilterBar({
           </button>
         </form>
       </search>
-      <div>
-        <label htmlFor={`${id}-account`} className="sr-only">
-          {t('repositories.account')}
-        </label>
-        <select
-          id={`${id}-account`}
-          value={filters.installationId}
-          onChange={(event) => onChange({ installationId: event.target.value })}
-          className={FIELD}
-        >
-          <option value="">{t('repositories.allAccounts')}</option>
-          {installations.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.accountLogin}
-            </option>
-          ))}
-        </select>
-      </div>
+      <SelectField
+        hideLabel
+        label={t('repositories.account')}
+        value={filters.installationId}
+        options={[
+          { value: '', label: t('repositories.allAccounts') },
+          ...installations.map((item) => ({ value: item.id, label: item.accountLogin })),
+        ]}
+        onChange={(installationId) => onChange({ installationId })}
+      />
     </div>
   );
 }

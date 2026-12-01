@@ -1,5 +1,7 @@
 import { createBrowserRouter, type RouteObject } from 'react-router';
 import { RequireAuth } from '@/features/auth/RequireAuth';
+import { FindingPage } from '@/pages/finding/FindingPage';
+import { FindingsPage } from '@/pages/findings/FindingsPage';
 import { HomePage } from '@/pages/home/HomePage';
 import { LoginPage } from '@/pages/login/LoginPage';
 import { NotFoundPage } from '@/pages/not-found/NotFoundPage';
@@ -20,6 +22,8 @@ export const routes: RouteObject[] = [
           { path: 'repositories', element: <RepositoriesPage /> },
           { path: 'repositories/:repositoryId', element: <RepositoryPage /> },
           { path: 'scans/:scanId', element: <ScanPage /> },
+          { path: 'findings', element: <FindingsPage /> },
+          { path: 'findings/:findingId', element: <FindingPage /> },
         ],
       },
       { path: '*', element: <NotFoundPage /> },

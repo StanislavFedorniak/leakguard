@@ -116,7 +116,8 @@
     "unavailable": "Could not load the repository. Try again later.",
     "risk": "Risk index",
     "riskHint": "Out of 100, over the open findings",
-    "openFindings": "Open findings"
+    "openFindings": "Open findings",
+    "openFindingsOf": "Open findings: {{severity}}"
   },
   "scans": {
     "title": "Scans",
@@ -164,6 +165,220 @@
         "notFound": "The repository is no longer available to you.",
         "unknown": "Could not start the scan. Try again later."
       }
+    },
+    "openFindings": "Open findings of the repository"
+  },
+  "findings": {
+    "title": "Findings",
+    "loading": "Loading findings…",
+    "unavailable": "Could not load the findings. Try again later.",
+    "loadingOne": "Loading the finding…",
+    "unavailableOne": "Could not load the finding. Try again later.",
+    "total": "Total: {{total}}",
+    "ofRepository": "Findings of {{name}}",
+    "oneRepository": "Repository",
+    "allRepositories": "All repositories",
+    "customRule": "Custom rule",
+    "finding": "Finding",
+    "severity": "Severity",
+    "status": "Status",
+    "kind": "Kind",
+    "place": "Place",
+    "sort": "Order",
+    "firstSeenAt": "Found",
+    "seen": "Found: {{first}}. Last seen: {{last}}.",
+    "score": "Score of the detector: {{score}} out of 1. It only decides whether this is a secret and does not affect the risk.",
+    "statuses": {
+      "all": "All",
+      "open": "Open",
+      "resolved": "Resolved",
+      "false_positive": "False positive",
+      "ignored": "Ignored"
+    },
+    "kinds": {
+      "all": "All",
+      "secret": "Secret",
+      "committed_file": "Sensitive file",
+      "gitignore": ".gitignore"
+    },
+    "places": {
+      "all": "Anywhere",
+      "branch": "On the branch",
+      "history": "Only in the history"
+    },
+    "sorts": {
+      "risk": "By risk",
+      "newest": "Newest first"
+    },
+    "none": {
+      "title": "No open findings",
+      "description": "New ones appear here after a scan."
+    },
+    "nothingFound": {
+      "title": "Nothing found",
+      "description": "No finding matches the filters."
+    },
+    "risk": {
+      "title": "Risk",
+      "hint": "Out of 100: the product of the three factors",
+      "impact": "Impact",
+      "impactHint": "By the severity",
+      "visibility": "Visibility",
+      "visibilityHint": "1 for a public, 0.5 for a private repository",
+      "exposure": "Exposure",
+      "exposureHint": "1 on the branch, 0.8 only in the history"
+    },
+    "change": {
+      "title": "Decision",
+      "comment": "Comment (optional)",
+      "commentHint": "Do not paste the secret itself: the comment is stored.",
+      "to": {
+        "open": "Reopen",
+        "resolved": "Mark as resolved",
+        "false_positive": "False positive",
+        "ignored": "Ignore"
+      },
+      "error": {
+        "changed": "The status has changed meanwhile. Look at the new one and decide again.",
+        "secret": "The comment contains a secret. Remove it.",
+        "unknown": "Could not change the status. Try again later."
+      }
+    },
+    "occurrences": {
+      "title": "Places",
+      "loading": "Loading places…",
+      "unavailable": "Could not load the places. Try again later.",
+      "source": "Where",
+      "commit": "Commit",
+      "none": {
+        "title": "No places left",
+        "description": "The latest scan did not see it any longer."
+      },
+      "sources": {
+        "head": "Branch",
+        "history": "History"
+      }
+    },
+    "history": {
+      "title": "History of decisions",
+      "loading": "Loading the history…",
+      "unavailable": "Could not load the history. Try again later.",
+      "system": "The system or a deleted user",
+      "none": {
+        "title": "No decisions yet",
+        "description": "The status has not changed since the finding appeared."
+      }
     }
+  },
+  "remediation": {
+    "title": "What to do",
+    "after": "When everything is done, mark the finding as resolved.",
+    "afterGitignore": "The finding closes by itself when the next scan sees the completed .gitignore.",
+    "priority": {
+      "urgent": "Immediately",
+      "required": "Required",
+      "optional": "Optional"
+    },
+    "revoke": {
+      "vcs-token": {
+        "title": "Revoke the token",
+        "description": "Delete it in the settings of the service and create a new one with minimal permissions."
+      },
+      "cloud-key": {
+        "title": "Disable the key",
+        "description": "Create a new key in the console of the cloud provider, switch the application to it, then delete the old one. Restrict the new one."
+      },
+      "payment-key": {
+        "title": "Roll the payment key",
+        "description": "Generate a new key in the dashboard of the payment service and disable the old one at once."
+      },
+      "chat-token": {
+        "title": "Revoke the access to the chat",
+        "description": "Reissue the token or delete the webhook URL in the settings of the chat application."
+      },
+      "jwt": {
+        "title": "Invalidate the token",
+        "description": "End the session. If the token is long-lived, rotate the signing key: all issued tokens then become invalid."
+      },
+      "private-key": {
+        "title": "Replace the key pair",
+        "description": "Generate a new pair, remove the old public key everywhere it is trusted, and revoke its certificates."
+      },
+      "connection-string": {
+        "title": "Change the database password",
+        "description": "Set a new password for this user and check whether the server can be reached from the internet."
+      },
+      "file": {
+        "title": "Replace every secret in the file",
+        "description": "Consider everything in it compromised: passwords, keys and tokens."
+      },
+      "generic": {
+        "title": "Replace the secret",
+        "description": "Revoke it in the service it belongs to and create a new one."
+      }
+    },
+    "steps": {
+      "check-usage": {
+        "title": "Check whether it was used",
+        "description": "Look through the logs of the service since the first commit with the leak: unknown addresses, new users, unexpected costs."
+      },
+      "remove-from-code": {
+        "title": "Remove the value from the code",
+        "description": "Delete it from all the places on the branch listed below."
+      },
+      "use-environment": {
+        "title": "Read the new secret from the environment",
+        "description": "Keep it in an environment variable or a secret store, and only .env.example in the repository."
+      },
+      "untrack-file": {
+        "title": "Remove the file from the repository",
+        "description": "The command git rm --cached <path> keeps the local copy."
+      },
+      "add-gitignore": {
+        "title": "Complete .gitignore",
+        "description": "This keeps such files out of the next commits."
+      },
+      "history-only": {
+        "title": "Do not rely on the removal",
+        "description": "The value is no longer on the branch, but everybody with access to the history can read it."
+      },
+      "clean-history": {
+        "title": "Clean the history if needed",
+        "description": "Use git filter-repo. This does not replace revoking: old commits remain in clones and forks. Agree with the team first."
+      }
+    }
+  },
+  "rules": {
+    "github-token": "GitHub token",
+    "aws-access-key-id": "AWS access key ID",
+    "aws-secret-access-key": "AWS secret access key",
+    "google-api-key": "Google API key",
+    "stripe-live-key": "Stripe live key",
+    "stripe-test-key": "Stripe test key",
+    "slack-token": "Slack token",
+    "slack-webhook-url": "Slack webhook URL",
+    "jwt": "JWT",
+    "private-key": "Private key",
+    "postgres-uri": "PostgreSQL connection string",
+    "mysql-uri": "MySQL connection string",
+    "mongodb-uri": "MongoDB connection string",
+    "sqlserver-connection-string": "SQL Server connection string",
+    "redis-uri": "Redis connection string",
+    "authorization-header": "Authorization header",
+    "sql-password": "Password in an SQL statement",
+    "credential-call": "Secret in a function call",
+    "cli-password": "Password on a command line",
+    "pgpass": "Password in a .pgpass file",
+    "docker-auth": "Docker credentials",
+    "key-file": "Encryption key file",
+    "generic-secret-assignment": "Secret in a variable",
+    "committed-env-file": "Committed .env file",
+    "committed-private-key-file": "Committed private key file",
+    "committed-credentials-file": "Committed credentials file",
+    "committed-terraform-state": "Committed Terraform state",
+    "gitignore-missing-env-file": ".gitignore does not cover .env files",
+    "gitignore-missing-private-key-file": ".gitignore does not cover private keys",
+    "gitignore-missing-credentials-file": ".gitignore does not cover credentials files",
+    "gitignore-missing-terraform-state": ".gitignore does not cover Terraform state"
   }
 }

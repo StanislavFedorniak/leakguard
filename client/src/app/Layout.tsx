@@ -3,6 +3,7 @@ import { Link, Outlet } from 'react-router';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { UserMenu } from '@/features/auth/UserMenu';
 import { SUPPORTED_LANGUAGES } from '@/i18n';
+import { MainNavigation } from './MainNavigation';
 
 /** Common page frame: header with navigation, main content area and footer. */
 export function Layout() {
@@ -13,7 +14,7 @@ export function Layout() {
       <header className="border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
         <nav
           aria-label={t('layout.mainNavigation')}
-          className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3"
+          className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3"
         >
           <Link
             to="/"
@@ -21,6 +22,7 @@ export function Layout() {
           >
             {t('app.name')}
           </Link>
+          <MainNavigation />
           <div className="flex min-w-0 items-center gap-3 sm:gap-4">
             <UserMenu />
             <LanguageSwitcher
