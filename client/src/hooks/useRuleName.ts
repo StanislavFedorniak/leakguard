@@ -7,9 +7,13 @@ export function useRuleName() {
   const { t } = useTranslation();
 
   return useCallback(
-    ({ ruleId, category }: Pick<FindingSummary, 'ruleId' | 'category'>): string =>
+    ({
+      ruleId,
+      category,
+      customRuleName,
+    }: Pick<FindingSummary, 'ruleId' | 'category' | 'customRuleName'>): string =>
       category === 'custom'
-        ? t('findings.customRule')
+        ? (customRuleName ?? t('findings.customRule'))
         : t(`rules.${ruleId}`, { defaultValue: ruleId }),
     [t],
   );

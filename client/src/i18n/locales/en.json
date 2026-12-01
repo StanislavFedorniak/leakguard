@@ -131,6 +131,8 @@
     "newFindings": "New findings",
     "filesScanned": "Files scanned",
     "filesSkipped": "Files skipped",
+    "filesTruncated": "Files checked in part",
+    "filesTruncatedHint": "The custom rules did not finish these files and diffs: they are too slow.",
     "filesTotal": "Files in total",
     "commitsScanned": "Commits scanned",
     "inProgress": "The page updates by itself when the scan ends.",
@@ -345,6 +347,130 @@
       "clean-history": {
         "title": "Clean the history if needed",
         "description": "Use git filter-repo. This does not replace revoking: old commits remain in clones and forks. Agree with the team first."
+      }
+    }
+  },
+  "ruleSettings": {
+    "title": "Rules",
+    "titleOf": "Rules of {{name}}",
+    "loading": "Loading the rules…",
+    "unavailable": "Could not load the rules. Try again later.",
+    "readOnly": "Only owners can change the rules.",
+    "pattern": "Pattern",
+    "actions": "Actions",
+    "edit": "Edit",
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "deleteNamed": "Delete {{name}}",
+    "confirmDelete": "Really delete",
+    "confirmDeleteNamed": "Really delete {{name}}",
+    "error": {
+      "forbidden": "Only owners can change the rules.",
+      "notFound": "It no longer exists, or you have no access to it.",
+      "secret": "This text contains a secret. Remove it: rules are stored as they are.",
+      "unknown": "Could not save the change. Try again later."
+    },
+    "outdated": {
+      "none": "The results of all scans match the present rules.",
+      "total": "Repositories scanned with other rules: {{total}}.",
+      "scanning": "Being scanned now: {{scanning}}.",
+      "hint": "A repository is also scanned with the present rules after its next push. Findings of rules that are switched off stay open.",
+      "rescan": "Scan again"
+    },
+    "builtin": {
+      "title": "Built-in rules",
+      "hint": "What a scan looks for.",
+      "secrets": "Secrets",
+      "files": "Configuration files"
+    },
+    "custom": {
+      "title": "Custom rules",
+      "add": "Add a rule",
+      "new": "New rule",
+      "editNamed": "Edit {{name}}",
+      "name": "Name",
+      "class": "What it opens",
+      "confidence": "Confidence",
+      "state": "State",
+      "on": "On",
+      "off": "Off",
+      "classes": {
+        "broad": "A whole service or account",
+        "limited": "One API, channel or session",
+        "test-mode": "Test data only"
+      },
+      "patternHint": "Regular expression. The first group, if any, is the secret. Lookaround, backreferences and named groups are not supported.",
+      "keywords": "Keywords",
+      "keywordsHint": "Separated by commas. The rule runs only on lines with one of them, which makes scans faster.",
+      "confidenceHint": "How certain it is that a match is a secret. Entropy and the path of the file change the final score.",
+      "caseInsensitive": "Ignore case",
+      "enabled": "Rule is on",
+      "limit": "There are {{max}} rules already. Delete one to add another.",
+      "conflict": "The name is taken, or there are {{max}} rules already.",
+      "nameError": {
+        "required": "Enter a name.",
+        "controlCharacters": "The name contains characters that are not allowed."
+      },
+      "patternError": {
+        "empty-pattern": "Enter a pattern.",
+        "pattern-too-long": "The pattern is too long.",
+        "invalid-syntax": "This is not a valid regular expression.",
+        "unsupported-syntax": "Lookaround, backreferences, named groups and repetition of what may be empty are not supported.",
+        "pattern-too-complex": "The pattern is too complex. Use smaller repetition counts.",
+        "matches-empty-string": "The pattern matches an empty text.",
+        "invalid-confidence": "The confidence must be between 0 and 1.",
+        "controlCharacters": "The pattern contains characters that are not allowed."
+      },
+      "keywordsError": {
+        "tooMany": "At most 10 keywords.",
+        "length": "A keyword has from 2 to 64 characters.",
+        "controlCharacters": "The keywords contain characters that are not allowed."
+      },
+      "none": {
+        "title": "No custom rules",
+        "description": "They find credentials of your own services."
+      }
+    },
+    "preview": {
+      "title": "Preview",
+      "sample": "Sample text",
+      "local": "Checked in the browser. The text is not sent anywhere.",
+      "path": "Path of the file",
+      "pathHint": "It affects the score and the severity.",
+      "ignored": "Files at this path are never scanned.",
+      "incomplete": "The text was not checked completely: the pattern is too slow or a line is too long.",
+      "none": "No matches.",
+      "reported": "Line {{line}}: score {{score}}, will be reported.",
+      "tooLow": "Line {{line}}: score {{score}} is below {{min}}, will not be reported."
+    },
+    "ignore": {
+      "title": "Ignored paths",
+      "hint": "Scans skip these files. The syntax is that of .gitignore; a later pattern may negate an earlier one, and those of a repository come last.",
+      "scope": "Applies to",
+      "allRepositories": "All repositories",
+      "new": "New ignored path",
+      "add": "Ignore the path",
+      "patternHint": "For example docs/, *.snap or !docs/keys.md",
+      "sample": "Sample paths",
+      "sampleHint": "One per line. Checked in the browser.",
+      "limit": "There are {{max}} paths already. Delete one to add another.",
+      "conflict": "This path is ignored already, or there are {{max}} paths already.",
+      "patternError": {
+        "empty": "Enter a pattern. A line that starts with # is a comment.",
+        "too-long": "The pattern is too long.",
+        "too-complex": "The pattern has too many wildcards."
+      },
+      "outcome": {
+        "default": "Never scanned",
+        "already": "Skipped already",
+        "skipped": "Will be skipped",
+        "restored": "Will be scanned again",
+        "scanned": "Scanned"
+      },
+      "none": {
+        "title": "No ignored paths",
+        "description": "All files are scanned, except for dependencies, build results and lock files."
       }
     }
   },

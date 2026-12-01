@@ -42,7 +42,7 @@ export class RulesetService {
 
   /**
    * In the order they apply: a later pattern may negate an earlier one, and the repository has the
-   * last word. `repositoryIds` leaves out the paths of other repositories.
+   * last word. `repositoryIds` leaves out the paths of other repositories, and loads these.
    */
   ignorePaths(installationId: string, repositoryIds?: readonly string[]): Promise<IgnorePath[]> {
     return this.dataSource.manager.find(IgnorePath, {
@@ -52,6 +52,7 @@ export class RulesetService {
             { installationId, repositoryId: In(repositoryIds) },
           ]
         : { installationId },
+      relations: { repository: repositoryIds !== undefined },
       order: { repositoryId: { direction: 'ASC', nulls: 'FIRST' }, createdAt: 'ASC', id: 'ASC' },
     });
   }

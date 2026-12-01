@@ -5,7 +5,12 @@
 
 @layer base {
   html {
-    color-scheme: light dark;
+    /* Follows the class too: native controls must not be dark on a light page. */
+    color-scheme: light;
+
+    &.dark {
+      color-scheme: dark;
+    }
   }
 
   body {

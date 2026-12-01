@@ -14,8 +14,10 @@ import type { AddIgnorePathDto } from './add-ignore-path.dto.js';
 import { IgnorePath } from './ignore-path.entity.js';
 import { lockRules } from './lock-rules.js';
 
-export function toIgnorePathItem({ id, pattern, repositoryId }: IgnorePath): IgnorePathItem {
-  return { id, pattern, repositoryId };
+/** Needs the repository. */
+export function toIgnorePathItem(path: IgnorePath): IgnorePathItem {
+  const { id, pattern, repositoryId, repository } = path;
+  return { id, pattern, repositoryId, repositoryFullName: repository?.fullName ?? null };
 }
 
 /** The caller has checked that the user is an owner. */
@@ -51,7 +53,13 @@ export class IgnorePathsService {
           throw new ConflictException(`At most ${MAX_IGNORE_PATHS} ignored paths`);
         }
         const path = manager.create(IgnorePath, { installationId, repositoryId, pattern });
-        return toIgnorePathItem(await manager.save(path));
+        const { id } = await manager.save(path);
+        return toIgnorePathItem(
+          await manager.findOneOrFail(IgnorePath, {
+            where: { id },
+            relations: { repository: true },
+          }),
+        );
       });
     } catch (error) {
       throw isUniqueViolation(error) ? new ConflictException('The path is ignored already') : error;

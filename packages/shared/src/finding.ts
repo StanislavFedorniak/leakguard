@@ -52,6 +52,8 @@ export interface FindingSummary {
   repositoryFullName: string;
   kind: FindingKind;
   ruleId: string;
+  /** Of a custom rule that still exists. */
+  customRuleName: string | null;
   category: string | null;
   severity: Severity;
   status: FindingStatus;

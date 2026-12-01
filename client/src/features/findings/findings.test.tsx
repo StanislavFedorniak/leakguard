@@ -33,6 +33,7 @@ const summary: FindingSummary = {
   repositoryFullName: 'octo-org/demo',
   kind: 'secret',
   ruleId: 'github-token',
+  customRuleName: null,
   category: 'vcs-token',
   severity: 'critical',
   status: 'open',
@@ -185,6 +186,13 @@ describe('list of findings', () => {
     openApp('/findings');
 
     expect(await screen.findByRole('link', { name })).toBeInTheDocument();
+  });
+
+  it('names a custom rule', async () => {
+    mockApi(answers({ ruleId: 'a', category: 'custom', customRuleName: 'Acme token' }));
+    openApp('/findings');
+
+    expect(await screen.findByRole('link', { name: 'Acme token' })).toBeInTheDocument();
   });
 });
 

@@ -194,6 +194,7 @@ describe('list', () => {
           repositoryFullName: 'octo-org/demo',
           kind: 'secret',
           ruleId: 'github-token',
+          customRuleName: null,
           category: 'vcs-token',
           severity: 'critical',
           status: 'open',
@@ -419,5 +420,39 @@ describe('status change', () => {
     expect(test.logs()).not.toContain(secret);
     expect((await changes(id)).total).toBe(0);
     expect((await list(alice)).items[0]?.status).toBe('open');
+  });
+});
+
+async function customRule(installationId: string): Promise<string> {
+  const [row]: { id: string }[] = await db.query(
+    `INSERT INTO custom_rule (installation_id, name, pattern) VALUES ($1, 'Acme', 'acme_x')
+     RETURNING id`,
+    [installationId],
+  );
+  return row?.id ?? '';
+}
+const nameOf = async (ruleId: string): Promise<string | null | undefined> => {
+  const { id } = await findingOnBranch({ ruleId, category: 'custom' });
+  const details = await get<FindingDetails>(bob, `/findings/${id}`);
+  const summary = (await list(bob)).items.find((item) => item.id === id);
+  expect(summary?.customRuleName).toBe(details.customRuleName);
+  return details.customRuleName;
+};
+
+describe('the name of a custom rule', () => {
+  it('is shown while the rule exists', async () => {
+    const [{ installation_id: own }] = await db.query(
+      'SELECT installation_id FROM repository WHERE id = $1',
+      [repositoryId],
+    );
+    expect(await nameOf(await customRule(own))).toBe('Acme');
+    expect(await nameOf(randomUUID())).toBeNull();
+    expect(
+      (await get<FindingDetails>(bob, `/findings/${(await findingOnBranch()).id}`)).customRuleName,
+    ).toBeNull();
+  });
+
+  it('of another installation is not', async () => {
+    expect(await nameOf(await customRule((await fixtures.installation()).id))).toBeNull();
   });
 });

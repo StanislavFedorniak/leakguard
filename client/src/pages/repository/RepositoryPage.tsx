@@ -51,6 +51,9 @@ export function RepositoryPage() {
             <ExternalLink href={repositoryUrl(repository.fullName)}>
               {t('github.open')}
             </ExternalLink>
+            <TextLink to={`/installations/${repository.installationId}/rules`}>
+              {t('ruleSettings.title')}
+            </TextLink>
           </div>
         </div>
         <StartScan
