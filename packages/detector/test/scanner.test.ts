@@ -109,6 +109,7 @@ describe('scanText', () => {
       detections: [],
       skipped: null,
       skippedLongLines: 0,
+      exhausted: false,
     });
   });
 

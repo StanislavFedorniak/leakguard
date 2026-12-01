@@ -32,7 +32,7 @@ describe('compileCustomRule', () => {
     });
     expect(result.ok).toBe(true);
     if (result.ok) {
-      expect(result.rule.pattern.flags).toContain('i');
+      expect(result.rule.pattern).toMatchObject({ ignoreCase: true });
       expect(result.rule.confidence).toBe(0.9);
       expect(result.rule.keywords).toEqual(['acme']);
     }
@@ -43,14 +43,23 @@ describe('compileCustomRule', () => {
     ['   ', 'empty-pattern'],
     ['a'.repeat(MAX_CUSTOM_PATTERN_LENGTH + 1), 'pattern-too-long'],
     ['([a-z]', 'invalid-syntax'],
-    ['(a+)+$', 'unsafe-pattern'],
-    ['(\\w*)*x', 'unsafe-pattern'],
-    ['(a{1,9})+', 'unsafe-pattern'],
-    ['(x)\\1', 'unsafe-pattern'],
+    ['(\\w*)*x', 'unsupported-syntax'],
+    ['(x)\\1', 'unsupported-syntax'],
+    ['(?<!x)abc', 'unsupported-syntax'],
+    ['((?:abc){30}){30}', 'pattern-too-complex'],
+    ['a{1,100000}', 'pattern-too-complex'],
     ['a*', 'matches-empty-string'],
+    ['\\b', 'matches-empty-string'],
   ] as const)('rejects %j with %s', (pattern, error) => {
     expect(compileCustomRule({ id: 'x', pattern })).toEqual({ ok: false, error });
   });
+
+  it.each(['(a+)+$', '((a+))+b', '(a|a)*b', '(a{1,9})+', 'a*a*a*a*b'])(
+    'accepts %j: no pattern is slow in the linear engine',
+    (pattern) => {
+      expect(compileCustomRule({ id: 'x', pattern }).ok).toBe(true);
+    },
+  );
 
   it.each([-0.1, 1.5, Number.NaN])('rejects confidence %d', (confidence) => {
     expect(compileCustomRule({ id: 'x', pattern: 'abc', confidence })).toEqual({
