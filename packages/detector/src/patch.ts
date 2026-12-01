@@ -1,4 +1,5 @@
 import type { Detector } from './scanner.js';
+import type { StepBudget } from './regex/pike-vm.js';
 import type { Detection, SkipReason } from './types.js';
 
 /**
@@ -20,6 +21,8 @@ export interface PatchScanResult {
   /** Lines and columns refer to the new version of the file, offsets to the parsed content. */
   readonly detections: Detection[];
   readonly skipped: SkipReason | null;
+  /** See `ScanResult`. */
+  readonly exhausted: boolean;
 }
 
 const HUNK_HEADER = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/;
@@ -74,12 +77,22 @@ function relocate(detection: Detection, patch: ParsedPatch): Detection | null {
 }
 
 /** Scans the added lines of a patch. */
-export function scanPatch(detector: Detector, path: string, patch: ParsedPatch): PatchScanResult {
-  const { detections, skipped } = detector.scan({ path, content: patch.content });
+export function scanPatch(
+  detector: Detector,
+  path: string,
+  patch: ParsedPatch,
+  sharedSteps?: StepBudget,
+): PatchScanResult {
+  const { detections, skipped, exhausted } = detector.scan({
+    path,
+    content: patch.content,
+    ...(sharedSteps && { sharedSteps }),
+  });
   return {
     detections: detections
       .map((detection) => relocate(detection, patch))
       .filter((detection) => detection !== null),
     skipped,
+    exhausted,
   };
 }

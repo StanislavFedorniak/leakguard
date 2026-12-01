@@ -76,7 +76,7 @@ file is in `Δ`, because the path affects the result. Complexity: `O(|T₀| + |T
 `2 + |Δ| / 50` requests or so, plus one for each new commit.
 
 **The result on the branch is the same as that of a full scan**, as long as the rules stay the same
-and no limit is hit. The detections in a file are a function `d(path, blob)` only. Let the database
+(the scan checks this, see [rules.md](rules.md)) and no limit is hit. The detections in a file are a function `d(path, blob)` only. Let the database
 hold `D(T₀) = ⋃ d(x), x ∈ T₀` (true after a full scan). The scan adds `d(x)` for `x ∈ Δ` and removes
 what was found at the paths that were deleted or read again, so what stays is `d(x)` for
 `x ∈ T₀ ∩ T₁`. Together that is `D((T₀ ∩ T₁) ∪ (T₁ \ T₀)) = D(T₁)`. By induction it holds after any
@@ -88,8 +88,8 @@ force push, compares with the common ancestor instead of the old head, so it mis
 The webhook only says that there was a push. What it says about commits is not used, so it does not
 matter if it is lost, late or repeated.
 
-Everything is read as in a full scan when there is no completed scan yet, when GitHub no longer has
-the old commit, or when its tree is not complete.
+Everything is read as in a full scan when there is no completed scan yet, when it has used other
+rules, when GitHub no longer has the old commit, or when its tree is not complete.
 
 ```mermaid
 flowchart TD
@@ -101,7 +101,7 @@ flowchart TD
     D --> E{Is another scan running?}
     E -- yes --> W[Try again in 3 s] --> E
     E -- no --> F[Become the running one, read T1 and T0]
-    F --> G{T0 available and complete?}
+    F --> G{T0 available, complete and of the same rules?}
     G -- yes --> H["Δ = T1 \ T0"]
     G -- no --> I["Δ = T1"]
     H --> J[Scan Δ and the commits not scanned before]
@@ -185,8 +185,8 @@ of added lines shows it, and then the whole file is scanned.
 | Secret removed from the branch   | Stays open: the history exposes it |
 
 An occurrence on the branch that was not seen again is removed only if the scan really looked there:
-the file is gone from a complete tree, or it was scanned with the same rule switched on. Files left out
-by a limit and ignored paths keep their occurrences.
+the file is gone from a complete tree, or it was scanned completely with the same rule switched on.
+Files left out by a limit and ignored paths keep their occurrences.
 
 The severity of a finding is that of its strongest occurrence and is recalculated after every scan.
 
@@ -217,8 +217,8 @@ The severity of a finding is that of its strongest occurrence and is recalculate
 
 - Only the default branch is scanned. A secret on another branch is found when it is merged; after a
   squash merge the intermediate commits of that branch are never read.
-- A push does not read unchanged files, so new rules, and files a limit has left out, need a full
-  scan. An owner can start one.
+- A push does not read unchanged files, so files a limit has left out need a full scan. New rules
+  apply to the whole repository from the next scan on. An owner can start one.
 - Merge commits are not read: their diff repeats the merged commits. A secret added while resolving
   a conflict is found only if it is still on the branch.
 - UTF-16 files count as binary. Of one commit at most 3000 files are read (a limit of GitHub).

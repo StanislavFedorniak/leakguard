@@ -47,6 +47,15 @@ export class RepositoryAccessService {
       .setParameters(visible.getParameters());
   }
 
+  /** The visible repositories of an installation. */
+  async visibleIds(userId: string, installationId: string): Promise<string[]> {
+    const rows = await this.visibleTo(userId)
+      .andWhere('repository.installationId = :installationId', { installationId })
+      .select('repository.id', 'id')
+      .getRawMany<{ id: string }>();
+    return rows.map(({ id }) => id);
+  }
+
   /** Null when the user does not see the repository. */
   async findRole(userId: string, repositoryId: string): Promise<MemberRole | null> {
     const row = await this.visibleTo(userId)

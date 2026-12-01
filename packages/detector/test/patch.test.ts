@@ -102,6 +102,7 @@ describe('scanPatch', () => {
     expect(scanPatch(detector, 'node_modules/a.js', patch)).toEqual({
       detections: [],
       skipped: 'ignored-path',
+      exhausted: false,
     });
   });
 });

@@ -13,6 +13,7 @@ const scan: ScanSummary = {
   filesTotal: 140,
   filesScanned: 130,
   filesSkipped: 10,
+  filesTruncated: 0,
   commitsScanned: 75,
   newFindings: 3,
   errorCode: null,

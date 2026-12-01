@@ -26,6 +26,8 @@ export interface ScanSummary {
   filesTotal: number;
   filesScanned: number;
   filesSkipped: number;
+  /** Files and diffs the custom rules did not finish within the step budget. */
+  filesTruncated: number;
   commitsScanned: number;
   newFindings: number;
   /** One of `SCAN_ERROR_CODES`. */

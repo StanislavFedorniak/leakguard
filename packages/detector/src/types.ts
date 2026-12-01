@@ -1,5 +1,6 @@
 import type { CredentialClass, Severity } from '@leakguard/shared';
 import type { LinearPattern } from './regex/linear-pattern.js';
+import type { StepBudget } from './regex/pike-vm.js';
 import type { SecretValue } from './secret-value.js';
 
 /** A single file (or any text blob) to scan. */
@@ -7,6 +8,8 @@ export interface ScanInput {
   /** Repository-relative path. Used for context heuristics only. */
   readonly path: string;
   readonly content: string;
+  /** Steps left for the linear patterns of all inputs together; what is taken is subtracted. */
+  readonly sharedSteps?: StepBudget;
 }
 
 export type RuleCategory =

@@ -1,6 +1,7 @@
 import type { ScanErrorCode, ScanType } from '@leakguard/shared';
 import { Injectable } from '@nestjs/common';
-import { DataSource, QueryFailedError } from 'typeorm';
+import { DataSource } from 'typeorm';
+import { isUniqueViolation } from '../../database/unique-violation.js';
 
 /** What the worker needs to know about the repository of a scan. */
 export interface ScanTarget {
@@ -8,6 +9,8 @@ export interface ScanTarget {
   readonly type: ScanType;
   /** Head of the last completed scan, whose result is in the database. */
   readonly baseSha: string | null;
+  /** Hash of the rules that scan has used. */
+  readonly baseRulesHash: string | null;
   readonly repositoryId: string;
   readonly installationId: string;
   readonly repositoryGithubId: string;
@@ -15,6 +18,7 @@ export interface ScanTarget {
 }
 
 type StartedScan = ScanTarget & { readonly isAccessible: boolean };
+type ClaimedScan = Omit<StartedScan, 'baseSha' | 'baseRulesHash'>;
 
 /** Another scan of the repository is running. */
 export class ScanBusyError extends Error {
@@ -22,16 +26,6 @@ export class ScanBusyError extends Error {
     super('Another scan of the repository is running');
     this.name = 'ScanBusyError';
   }
-}
-
-const UNIQUE_VIOLATION = '23505';
-
-function isRunningConflict(error: unknown): boolean {
-  if (!(error instanceof QueryFailedError)) {
-    return false;
-  }
-  const { code, constraint }: { code?: unknown; constraint?: unknown } = error.driverError;
-  return code === UNIQUE_VIOLATION && constraint === 'uq_scan_running';
 }
 
 /** Status changes of a scan: `queued` → `running` → `completed` | `failed`. */
@@ -51,17 +45,23 @@ export class ScanLifecycle {
     }
     // Only now, when no other scan of the repository can be completed any more: the statement
     // above may have waited for one and would still not see its result.
-    const [base]: { headSha: string | null }[] = await this.dataSource.query(
-      `SELECT head_sha AS "headSha" FROM scan WHERE repository_id = $1 AND status = 'completed'
+    const [base]: { headSha: string | null; rulesHash: string | null }[] =
+      await this.dataSource.query(
+        `SELECT head_sha AS "headSha", rules_hash AS "rulesHash"
+       FROM scan WHERE repository_id = $1 AND status = 'completed'
        ORDER BY finished_at DESC LIMIT 1`,
-      [started.repositoryId],
-    );
-    return { ...started, baseSha: base?.headSha ?? null };
+        [started.repositoryId],
+      );
+    return {
+      ...started,
+      baseSha: base?.headSha ?? null,
+      baseRulesHash: base?.rulesHash ?? null,
+    };
   }
 
-  private async claim(scanId: string): Promise<Omit<StartedScan, 'baseSha'> | null> {
+  private async claim(scanId: string): Promise<ClaimedScan | null> {
     try {
-      const [rows]: [Omit<StartedScan, 'baseSha'>[], number] = await this.dataSource.query(
+      const [rows]: [ClaimedScan[], number] = await this.dataSource.query(
         `UPDATE scan s
          SET status = 'running', started_at = COALESCE(s.started_at, now()), updated_at = now()
          FROM repository r JOIN installation i ON i.id = r.installation_id
@@ -74,7 +74,7 @@ export class ScanLifecycle {
       );
       return rows[0] ?? null;
     } catch (error) {
-      throw isRunningConflict(error) ? new ScanBusyError() : error;
+      throw isUniqueViolation(error, 'uq_scan_running') ? new ScanBusyError() : error;
     }
   }
 

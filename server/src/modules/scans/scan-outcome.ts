@@ -43,10 +43,12 @@ export interface KnownOccurrence {
 export interface ScanOutcome {
   /** Null for an empty repository. */
   readonly headSha: string | null;
+  readonly rulesHash: string;
   readonly findings: readonly FoundFinding[];
   readonly commits: readonly ReadCommit[];
   readonly filesTotal: number;
   readonly filesScanned: number;
+  readonly filesTruncated: number;
   /** Categories by rule id, for the rules that report secrets. */
   readonly categories: Readonly<Record<string, string>>;
   /**

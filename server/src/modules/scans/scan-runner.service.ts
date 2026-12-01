@@ -9,6 +9,7 @@ import {
   type Fingerprinter,
   parsePatch,
   scanPatch,
+  type StepBudget,
 } from '@leakguard/detector';
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -34,16 +35,27 @@ import { changedFiles } from './tree-diff.js';
 const MAX_TOTAL_BYTES = 100 * 1024 * 1024;
 /** GitHub asks for few simultaneous requests. */
 const PARALLEL_COMMITS = 5;
+/**
+ * Steps the custom rules of one scan may take: tens of seconds. The limit per file alone would let
+ * one installation occupy the worker for long. Files come in the order of their priority, so the
+ * likely places of secrets are covered first.
+ */
+const MAX_SCAN_STEPS = 2_000_000_000;
 const GITIGNORE = '.gitignore';
 
 interface Context {
   readonly reader: RepositoryReader;
   readonly rules: ScanRules;
   readonly aggregator: FindingAggregator;
+  readonly steps: StepBudget;
+  /** What the custom rules did not see completely: paths, with the commit for diffs. */
+  readonly truncated: Set<string>;
 }
 
 interface HeadResult {
   readonly scannedPaths: ReadonlySet<string>;
+  /** Scanned, but not completely by the custom rules. */
+  readonly truncatedPaths: ReadonlySet<string>;
   /** Null when the file could not be read, '' when there is none. */
   readonly gitignore: string | null;
 }
@@ -64,6 +76,8 @@ export class ScanRunner {
   private readonly maxFiles: number;
   private readonly maxCommits: number;
   private readonly maxFileBytes: number;
+  /** Lowered by tests. */
+  maxSteps = MAX_SCAN_STEPS;
 
   constructor(
     private readonly dataSource: DataSource,
@@ -81,7 +95,13 @@ export class ScanRunner {
     const reader = await this.source.open(target);
     const rules = await this.detectors.create(target.installationId, target.repositoryId);
     const aggregator = createFindingAggregator({ fingerprinter: this.fingerprinter });
-    const context: Context = { reader, rules, aggregator };
+    const context: Context = {
+      reader,
+      rules,
+      aggregator,
+      steps: { remaining: this.maxSteps },
+      truncated: new Set(),
+    };
 
     const commits = await reader.listCommits(this.maxCommits);
     // Everything below belongs to this commit, even if somebody pushes in the meantime.
@@ -90,8 +110,9 @@ export class ScanRunner {
       ? await reader.readTree(head.treeSha)
       : { files: [], complete: true };
 
-    const files = head ? await this.filesToScan(reader, target, head, tree) : [];
-    const { scannedPaths, gitignore } = await this.scanHead(context, tree, files);
+    const files = head ? await this.filesToScan(context, target, head, tree) : [];
+    const headResult = await this.scanHead(context, tree, files);
+    const { scannedPaths, gitignore } = headResult;
     const readCommits = await this.scanHistory(context, target.repositoryId, commits);
 
     const headSha = head?.sha ?? null;
@@ -109,28 +130,30 @@ export class ScanRunner {
     }
     return {
       headSha,
+      rulesHash: rules.hash,
       findings: [...findings.values()],
       commits: readCommits,
       filesTotal: files.length,
       filesScanned: scannedPaths.size,
+      filesTruncated: context.truncated.size,
       categories: Object.fromEntries(
         rules.detector.rules.map(({ id, category }) => [id, category]),
       ),
-      isGone: this.goneCheck(rules, tree, scannedPaths, gitignore),
+      isGone: this.goneCheck(rules, tree, headResult),
     };
   }
 
   /**
-   * What differs from the state of the last scan. The result for a file depends only on its path
-   * and content, so the stored result of the others still holds.
+   * What differs from the state of the last scan. The result for a file depends only on its path,
+   * its content and the rules, so with the same rules the stored result of the others still holds.
    */
   private async filesToScan(
-    reader: RepositoryReader,
-    { type, baseSha }: ScanTarget,
+    { reader, rules }: Context,
+    { type, baseSha, baseRulesHash }: ScanTarget,
     head: SourceCommit,
     tree: SourceTree,
   ): Promise<readonly SourceFile[]> {
-    if (type !== 'incremental' || baseSha === null) {
+    if (type !== 'incremental' || baseSha === null || baseRulesHash !== rules.hash) {
       return tree.files;
     }
     if (baseSha === head.sha) {
@@ -141,7 +164,7 @@ export class ScanRunner {
   }
 
   private async scanHead(
-    { reader, rules: { detector }, aggregator }: Context,
+    { reader, rules: { detector }, aggregator, steps, truncated }: Context,
     tree: SourceTree,
     files: readonly SourceFile[],
   ): Promise<HeadResult> {
@@ -162,6 +185,7 @@ export class ScanRunner {
     }
 
     const scannedPaths = new Set<string>();
+    const truncatedPaths = new Set<string>();
     let gitignore: string | null = gitignoreFile ? null : '';
     for await (const { sha, text } of reader.readBlobs(blobs, this.maxFileBytes)) {
       if (sha === gitignoreFile?.blobSha) {
@@ -169,7 +193,15 @@ export class ScanRunner {
       }
       // The same content is scanned for every path, because the path affects the result.
       for (const path of text === null ? [] : (pathsByBlob.get(sha) ?? [])) {
-        const { detections, skipped } = detector.scan({ path, content: text ?? '' });
+        const { detections, skipped, exhausted } = detector.scan({
+          path,
+          content: text ?? '',
+          sharedSteps: steps,
+        });
+        if (exhausted) {
+          truncatedPaths.add(path);
+          truncated.add(path);
+        }
         if (skipped === null) {
           scannedPaths.add(path);
           for (const detection of detections) {
@@ -180,7 +212,7 @@ export class ScanRunner {
       // Lets the queue renew its lock on the job.
       await nextTick();
     }
-    return { scannedPaths, gitignore };
+    return { scannedPaths, truncatedPaths, gitignore };
   }
 
   /** Scans what each commit adds. Returns the commits that need not be read again. */
@@ -191,7 +223,12 @@ export class ScanRunner {
   ): Promise<ReadCommit[]> {
     const known = await this.dataSource.getRepository(ScannedCommit).find({
       select: { sha: true },
-      where: { repositoryId, sha: In(commits.map(({ sha }) => sha)) },
+      where: {
+        repositoryId,
+        sha: In(commits.map(({ sha }) => sha)),
+        // Other rules may have missed something in the rest.
+        scan: { rulesHash: context.rules.hash },
+      },
     });
     const knownShas = new Set(known.map(({ sha }) => sha));
     const fresh = commits.filter(({ sha }) => !knownShas.has(sha));
@@ -225,7 +262,7 @@ export class ScanRunner {
 
   /** Returns false when the diff is missing, cut or too large to be scanned. */
   private scanDiff(
-    { rules: { detector }, aggregator }: Context,
+    { rules: { detector }, aggregator, steps, truncated }: Context,
     commitSha: string,
     path: string,
     additions: number,
@@ -235,7 +272,10 @@ export class ScanRunner {
     if (parsed.addedLines !== additions) {
       return false;
     }
-    const { detections, skipped } = scanPatch(detector, path, parsed);
+    const { detections, skipped, exhausted } = scanPatch(detector, path, parsed, steps);
+    if (exhausted) {
+      truncated.add(`${commitSha}:${path}`);
+    }
     for (const detection of detections) {
       aggregator.add({ path, commitSha, detection });
     }
@@ -244,13 +284,21 @@ export class ScanRunner {
 
   /** The fallback for incomplete diffs: everything in the file counts as added by the commit. */
   private async scanWholeFiles(
-    { reader, rules: { detector }, aggregator }: Context,
+    { reader, rules: { detector }, aggregator, steps, truncated }: Context,
     files: ReadonlyMap<string, { path: string; commitSha: string }[]>,
   ): Promise<void> {
     const blobs = [...files.keys()].map((sha) => ({ sha, size: null }));
     for await (const { sha, text } of reader.readBlobs(blobs, this.maxFileBytes)) {
       for (const { path, commitSha } of text === null ? [] : (files.get(sha) ?? [])) {
-        for (const detection of detector.scan({ path, content: text ?? '' }).detections) {
+        const { detections, exhausted } = detector.scan({
+          path,
+          content: text ?? '',
+          sharedSteps: steps,
+        });
+        if (exhausted) {
+          truncated.add(`${commitSha}:${path}`);
+        }
+        for (const detection of detections) {
           aggregator.add({ path, commitSha, detection });
         }
       }
@@ -273,10 +321,9 @@ export class ScanRunner {
   }
 
   private goneCheck(
-    { detector, disabledRuleIds }: ScanRules,
+    { detector, disabledRuleIds, customRuleIds }: ScanRules,
     tree: SourceTree,
-    scannedPaths: ReadonlySet<string>,
-    gitignore: string | null,
+    { scannedPaths, truncatedPaths, gitignore }: HeadResult,
   ): (occurrence: KnownOccurrence) => boolean {
     const treePaths = new Set(tree.files.map(({ path }) => path));
     const activeRules = new Set(detector.rules.map(({ id }) => id));
@@ -285,7 +332,9 @@ export class ScanRunner {
         return tree.complete && gitignore !== null && !disabledRuleIds.has(ruleId);
       }
       const isDeleted = tree.complete && !treePaths.has(path);
-      return isDeleted || (kind === 'secret' && scannedPaths.has(path) && activeRules.has(ruleId));
+      const isSeen =
+        scannedPaths.has(path) && !(truncatedPaths.has(path) && customRuleIds.has(ruleId));
+      return isDeleted || (kind === 'secret' && isSeen && activeRules.has(ruleId));
     };
   }
 
