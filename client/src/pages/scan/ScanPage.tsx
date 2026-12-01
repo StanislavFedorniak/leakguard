@@ -11,6 +11,7 @@ import { useRepository } from '@/features/repositories/useRepository';
 import { ScanStats } from '@/features/scans/ScanStats';
 import { useRefreshWhenDone, useScan } from '@/features/scans/useScans';
 import { useFormat } from '@/hooks/useFormat';
+import { findingsPath } from '@/lib/finding-filters';
 import { commitUrl } from '@/lib/github-urls';
 import { isActive } from '@/lib/poll-delay';
 
@@ -49,7 +50,14 @@ export function ScanPage() {
       </div>
       {isActive(scan) && <output>{t('scans.inProgress')}</output>}
       {scan.status === 'failed' && <Alert>{t(`scans.errors.${errorCode}`)}</Alert>}
-      {scan.status === 'completed' && <ScanStats scan={scan} />}
+      {scan.status === 'completed' && (
+        <>
+          <ScanStats scan={scan} />
+          <TextLink to={findingsPath({ repositoryId: scan.repositoryId, sort: 'newest' })}>
+            {t('scans.openFindings')}
+          </TextLink>
+        </>
+      )}
     </article>
   );
 }

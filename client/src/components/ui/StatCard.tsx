@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 type StatCardProps = {
   label: ReactNode;
   value: string;
-  hint?: string;
+  hint?: ReactNode;
 };
 
 /** One number with its meaning. Belongs inside a `<dl>`. */

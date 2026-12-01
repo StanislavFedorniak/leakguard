@@ -2,7 +2,9 @@ import { type RepositoryDetails, SEVERITIES } from '@leakguard/shared';
 import { useTranslation } from 'react-i18next';
 import { SeverityBadge } from '@/components/ui/SeverityBadge';
 import { StatCard } from '@/components/ui/StatCard';
+import { TextLink } from '@/components/ui/TextLink';
 import { useFormat } from '@/hooks/useFormat';
+import { findingsPath } from '@/lib/finding-filters';
 
 type RepositoryStatsProps = {
   repository: RepositoryDetails;
@@ -25,7 +27,14 @@ export function RepositoryStats({ repository }: RepositoryStatsProps) {
           key={severity}
           label={<SeverityBadge severity={severity} label={t(`severity.${severity}`)} />}
           value={format.number(repository.openFindings[severity])}
-          hint={t('repository.openFindings')}
+          hint={
+            <TextLink
+              to={findingsPath({ repositoryId: repository.id, severities: [severity] })}
+              label={t('repository.openFindingsOf', { severity: t(`severity.${severity}`) })}
+            >
+              {t('repository.openFindings')}
+            </TextLink>
+          }
         />
       ))}
     </dl>
