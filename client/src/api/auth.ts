@@ -17,5 +17,5 @@ export async function fetchCurrentUser(signal?: AbortSignal): Promise<CurrentUse
 }
 
 export function logout(): Promise<void> {
-  return apiPost('/auth/logout');
+  return apiPost<void>('/auth/logout');
 }

@@ -4,6 +4,8 @@ import { HomePage } from '@/pages/home/HomePage';
 import { LoginPage } from '@/pages/login/LoginPage';
 import { NotFoundPage } from '@/pages/not-found/NotFoundPage';
 import { RepositoriesPage } from '@/pages/repositories/RepositoriesPage';
+import { RepositoryPage } from '@/pages/repository/RepositoryPage';
+import { ScanPage } from '@/pages/scan/ScanPage';
 import { Layout } from './Layout';
 
 export const routes: RouteObject[] = [
@@ -14,7 +16,11 @@ export const routes: RouteObject[] = [
       { path: 'login', element: <LoginPage /> },
       {
         element: <RequireAuth />,
-        children: [{ path: 'repositories', element: <RepositoriesPage /> }],
+        children: [
+          { path: 'repositories', element: <RepositoriesPage /> },
+          { path: 'repositories/:repositoryId', element: <RepositoryPage /> },
+          { path: 'scans/:scanId', element: <ScanPage /> },
+        ],
       },
       { path: '*', element: <NotFoundPage /> },
     ],

@@ -1,4 +1,5 @@
 import { REPOSITORY_SEARCH_MAX_LENGTH } from '@leakguard/shared';
+import { parsePage } from './page-param';
 
 export type RepositoryFilters = {
   page: number;
@@ -8,9 +9,8 @@ export type RepositoryFilters = {
 
 /** Reads the filters from the URL. Anyone can edit it, so invalid values fall back to defaults. */
 export function parseFilters(params: URLSearchParams): RepositoryFilters {
-  const page = Number(params.get('page') ?? 1);
   return {
-    page: Number.isInteger(page) && page >= 1 && page <= 1_000_000 ? page : 1,
+    page: parsePage(params),
     installationId: params.get('installation') ?? '',
     search: (params.get('search') ?? '').trim().slice(0, REPOSITORY_SEARCH_MAX_LENGTH),
   };
