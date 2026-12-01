@@ -122,7 +122,7 @@ read only if a scan with the same `h` has read it.
 flowchart TD
     A([Scan of a push]) --> B[Load the rules, compute h]
     B --> C{"h = hash of the last<br/>completed scan?"}
-    C -- yes --> D["Read T1 \\ T0"]
+    C -- yes --> D["Read T1 \ T0"]
     C -- no --> E[Read T1]
     D --> F["Read commits that no scan with h has read"]
     E --> F
