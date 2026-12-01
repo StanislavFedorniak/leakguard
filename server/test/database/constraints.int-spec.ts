@@ -226,6 +226,8 @@ describe('scan', () => {
     ],
     ['an error of a successful scan', { errorCode: 'x' }, 'ck_scan_error'],
     ['a negative counter', { filesSkipped: -1 }, 'ck_scan_counters'],
+    ['a negative number of truncated files', { filesTruncated: -1 }, 'ck_scan_truncated'],
+    ['a hash that is none', { rulesHash: 'x' }, 'ck_scan_rules_hash'],
   ] as const)('rejects %s', async (_case, overrides, constraint) => {
     expect(await violatedConstraint(fixtures.scan(repository.id, overrides))).toBe(constraint);
   });

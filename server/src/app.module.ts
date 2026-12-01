@@ -7,6 +7,7 @@ import { FindingsModule } from './modules/findings/findings.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { InstallationsModule } from './modules/installations/installations.module.js';
 import { RepositoriesModule } from './modules/repositories/repositories.module.js';
+import { RulesModule } from './modules/rules/rules.module.js';
 import { ScansModule } from './modules/scans/scans.module.js';
 import { WebhooksModule } from './modules/webhooks/webhooks.module.js';
 
@@ -21,6 +22,7 @@ import { WebhooksModule } from './modules/webhooks/webhooks.module.js';
     RepositoriesModule,
     ScansModule,
     FindingsModule,
+    RulesModule,
     WebhooksModule,
   ],
 })

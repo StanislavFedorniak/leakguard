@@ -58,7 +58,7 @@ export class ScanResultStore {
         await manager.query(
           `INSERT INTO scanned_commit (repository_id, scan_id, sha, committed_at)
            SELECT $1, $2, * FROM unnest($3::text[], $4::timestamptz[])
-           ON CONFLICT (repository_id, sha) DO NOTHING`,
+           ON CONFLICT (repository_id, sha) DO UPDATE SET scan_id = EXCLUDED.scan_id`,
           [
             repositoryId,
             scanId,
@@ -71,7 +71,8 @@ export class ScanResultStore {
       await manager.query(
         `UPDATE scan SET status = 'completed', finished_at = now(), head_sha = $2,
            files_total = $3, files_scanned = $4, files_skipped = $3::int - $4::int,
-           commits_scanned = $5, new_findings = $6, updated_at = now()
+           commits_scanned = $5, new_findings = $6, rules_hash = $7, files_truncated = $8,
+           updated_at = now()
          WHERE id = $1`,
         [
           scanId,
@@ -80,6 +81,8 @@ export class ScanResultStore {
           outcome.filesScanned,
           outcome.commits.length,
           newFindings.length,
+          outcome.rulesHash,
+          outcome.filesTruncated,
         ],
       );
       await this.notify(manager, target, newFindings, reopened);

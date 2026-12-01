@@ -195,6 +195,24 @@ describe('cost of a search', () => {
     expect(scan(100_000).detections.length).toBe(limited.detections.length);
   });
 
+  it('shares a budget between inputs', () => {
+    const acme = `acme_Q7wE9rT2yU4iO6pA8sD0fG1h`;
+    const detector = createDetector({ customRules: [rule('acme', 'acme_([A-Za-z0-9]{24})')] });
+    const scan = (sharedSteps: { remaining: number }, content: string) =>
+      detector.scan({ path: 'src/a.ts', content, sharedSteps });
+    const lines = `${'b'.repeat(100)}\n`.repeat(20);
+
+    const shared = { remaining: 2500 };
+    const first = scan(shared, `${acme}\n${lines}`);
+    expect(first).toMatchObject({ exhausted: false, detections: [{ line: 1 }] });
+    expect(shared.remaining).toBeLessThan(500);
+    const second = scan(shared, `${lines}${acme}`);
+    expect(second).toMatchObject({ exhausted: true, detections: [] });
+    // Nothing is left, and built-in rules do not need any.
+    const third = scan(shared, `${acme}\nkey = 'ghp_FAKE${'aB3dE6gH'.repeat(4)}'`);
+    expect(third).toMatchObject({ exhausted: true, detections: [{ ruleId: 'github-token' }] });
+  });
+
   it('keeps the worst custom rule within the program size', () => {
     const pattern = `(?:a|a){${Math.floor((MAX_CUSTOM_PROGRAM_SIZE - 1) / 4)}}`;
     expect(compileCustomRule({ id: 'x', pattern }).ok).toBe(true);

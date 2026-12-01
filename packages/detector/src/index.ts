@@ -27,6 +27,7 @@ export type {
   LinearPatternResult,
 } from './regex/linear-pattern.js';
 export type { StepBudget, VmMatch } from './regex/pike-vm.js';
+export { patternLiterals } from './regex/pattern-literals.js';
 export { SecretValue } from './secret-value.js';
 export { BUILTIN_RULES } from './rules/builtin.js';
 export {

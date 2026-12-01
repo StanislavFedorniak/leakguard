@@ -8,8 +8,8 @@ import {
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { RepositoryAccessService } from '../repositories/repository-access.service.js';
+import { SecretTextPolicy } from '../secret-text/secret-text-policy.js';
 import type { ChangeFindingStatusDto } from './change-finding-status.dto.js';
-import { CommentPolicy } from './comment-policy.js';
 import { FindingStatusChange } from './finding-status-change.entity.js';
 import { Finding } from './finding.entity.js';
 
@@ -18,7 +18,7 @@ export class FindingStatusService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly access: RepositoryAccessService,
-    private readonly comments: CommentPolicy,
+    private readonly texts: SecretTextPolicy,
   ) {}
 
   /** Returns the id of the stored change. */
@@ -28,7 +28,7 @@ export class FindingStatusService {
       throw new BadRequestException('A finding is either closed or reopened');
     }
     const comment = dto.comment?.trim() || null;
-    if (comment && this.comments.containsSecret(comment)) {
+    if (comment && this.texts.containsSecret(comment)) {
       // Never quotes the comment.
       throw new UnprocessableEntityException('The comment contains a secret');
     }

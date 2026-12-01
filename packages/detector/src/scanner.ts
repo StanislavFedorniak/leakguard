@@ -243,7 +243,7 @@ export function createDetector(options: DetectorOptions = {}): Detector {
   }
 
   function scan(input: ScanInput): ScanResult {
-    const { path, content } = input;
+    const { path, content, sharedSteps } = input;
     if (isIgnored(path)) {
       return { detections: [], skipped: 'ignored-path', skippedLongLines: 0, exhausted: false };
     }
@@ -267,7 +267,8 @@ export function createDetector(options: DetectorOptions = {}): Detector {
 
     const paths = pathSignals(path);
     const lineStarts = buildLineIndex(content);
-    const budget: StepBudget = { remaining: maxSteps };
+    const steps = sharedSteps ? Math.min(maxSteps, Math.max(0, sharedSteps.remaining)) : maxSteps;
+    const budget: StepBudget = { remaining: steps };
     const candidates: Candidate[] = [];
     const collect = (rule: RuleDefinition, match: RuleMatch): void => {
       const candidate = evaluate(rule, match, content, lineStarts, paths);
@@ -299,6 +300,9 @@ export function createDetector(options: DetectorOptions = {}): Detector {
       }
     }
 
+    if (sharedSteps) {
+      sharedSteps.remaining -= steps - budget.remaining;
+    }
     return {
       detections: resolveOverlaps(candidates),
       skipped: null,

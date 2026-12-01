@@ -11,6 +11,7 @@ export function toScanSummary(scan: Scan): ScanSummary {
     filesTotal: scan.filesTotal,
     filesScanned: scan.filesScanned,
     filesSkipped: scan.filesSkipped,
+    filesTruncated: scan.filesTruncated,
     commitsScanned: scan.commitsScanned,
     newFindings: scan.newFindings,
     errorCode: scan.errorCode,

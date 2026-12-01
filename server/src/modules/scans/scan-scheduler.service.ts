@@ -138,6 +138,29 @@ export class ScanScheduler {
       : { outcome: 'too_soon', retryAfterSeconds: wait };
   }
 
+  /**
+   * Full scans of several repositories. Left out: those with a queued scan, which will use the
+   * present rules anyway, with an active full scan or with a recent manual one.
+   */
+  async scheduleRescans(repositoryIds: readonly string[], userId: string): Promise<ScanRef[]> {
+    return this.dataSource.manager.query(
+      `INSERT INTO scan (repository_id, type, requested_by_id)
+       SELECT r.id, 'manual', $2::uuid
+       FROM repository r
+       WHERE r.id = ANY($1::uuid[]) AND r.removed_at IS NULL AND NOT EXISTS (
+         SELECT 1 FROM scan s WHERE s.repository_id = r.id AND (
+           s.status = 'queued'
+           OR (s.type = 'manual' AND s.created_at > now() - make_interval(secs => $3))
+         )
+       )
+       ORDER BY r.id
+       ON CONFLICT (repository_id) WHERE type <> 'incremental' AND status IN ('queued', 'running')
+       DO NOTHING
+       RETURNING id, type`,
+      [repositoryIds, userId, MANUAL_COOLDOWN_SECONDS],
+    );
+  }
+
   /** Scans that should be in the queue by now. Some may be there already. */
   async findUnfinished(): Promise<ScanRef[]> {
     return this.dataSource.query(

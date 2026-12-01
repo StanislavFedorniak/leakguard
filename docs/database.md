@@ -68,10 +68,12 @@ erDiagram
         scan_type type
         scan_status status
         varchar head_sha
+        varchar rules_hash
         uuid requested_by_id FK
         integer files_total
         integer files_scanned
         integer files_skipped
+        integer files_truncated
         integer commits_scanned
         integer new_findings
         timestamptz started_at
@@ -220,6 +222,7 @@ custom rules.
 | `ck_finding_status_change_*`         | Exactly one side of a transition is `open`, same as `canTransition`      |
 | `ck_scan_started/_finished`          | Timestamps match the status                                              |
 | `ck_scan_duration/_error/_counters`  | End after start, error code only for failed scans, counters not negative |
+| `ck_scan_truncated/_rules_hash`      | Not negative; a SHA-256 in lower-case hex                                |
 | `ck_custom_rule_*`                   | Confidence in [0, 1], pattern not blank                                  |
 | `ck_notification_target`             | A notification refers to the finding or the scan its type requires       |
 | `uq_scan_active_full`                | One queued or running full scan per repository; pushes are not limited   |
@@ -249,8 +252,8 @@ webhooks and scans waiting to be processed.
 - GitHub tokens and user emails;
 - error messages of scans, only codes.
 
-A custom rule pattern and a status comment are free text: the database cannot prevent a user from
-pasting a secret there.
+A custom rule and a status comment are free text: the database cannot prevent a user from pasting a
+secret there. The API refuses what the engine recognizes.
 
 ## Tests
 

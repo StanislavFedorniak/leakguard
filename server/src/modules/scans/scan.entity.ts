@@ -23,6 +23,8 @@ import { User } from '../users/user.entity.js';
   'ck_scan_counters',
   `LEAST("files_total", "files_scanned", "files_skipped", "commits_scanned", "new_findings") >= 0`,
 )
+@Check('ck_scan_truncated', `"files_truncated" >= 0`)
+@Check('ck_scan_rules_hash', `"rules_hash" ~ '^[0-9a-f]{64}$'`)
 export class Scan extends MutableEntity {
   @Column({ type: 'uuid' })
   repositoryId: string;
@@ -40,6 +42,10 @@ export class Scan extends MutableEntity {
   @Column({ type: 'varchar', length: 64, nullable: true })
   headSha: string | null;
 
+  /** What the rules of a completed scan were; results of other rules are not comparable. */
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  rulesHash: string | null;
+
   /** User who requested a manual scan; null for automatic scans. */
   @Index()
   @Column({ type: 'uuid', nullable: true })
@@ -56,6 +62,10 @@ export class Scan extends MutableEntity {
 
   @Column({ type: 'integer', default: 0 })
   filesSkipped: number;
+
+  /** Files and diffs the custom rules did not finish within the step budget. */
+  @Column({ type: 'integer', default: 0 })
+  filesTruncated: number;
 
   @Column({ type: 'integer', default: 0 })
   commitsScanned: number;
